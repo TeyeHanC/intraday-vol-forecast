@@ -28,12 +28,15 @@ What the profile showed, and what we did about it:
 - **Different periods.** The files start on 1/4, 1/11 or 2/1 (COIN on its listing day, 4/14) and end between 7/13 and 8/13. The "July" test
   set is therefore 8 to 21 trading days depending on the asset, and COIN has no training data in the first two folds. We keep calendar-month
   folds as specified and skip an asset in a fold where it has no training rows.
-- **Sparse trading.** Some names often have no trade in a minute: TGP 61% and USX 45% of regular-hours minutes, ASML 13%, ABR and UBS 6%, the
-  rest under 1%. A minute with no trade bar means no trade happened, so we carry the last trade price forward within the day (a zero return).
-  Dropping every window that touches a gap would have kept 0% of TGP, 0.8% of USX and 21 to 32% of ASML, ABR and UBS (decision D8).
+- **Sparse trading.** Some names often have no trade in a minute: TGP 62% and USX 46% of regular-hours minutes, ASML 12%, ABR 7%, UBS 6%, the
+  rest under 2%. A minute with no trade bar means no trade happened, so we carry the last trade price forward within the day (a zero return).
+  Dropping every window that touches a gap would have kept 0.02% of TGP, 0.8% of USX and 23 to 34% of ASML, ABR and UBS (decision D8). Minutes after the last bar of a file (TSLA stops at 15:49 on its last day) are missing data, not no-trade minutes, and are outside the session.
 - **Zero volatility.** When the price does not move for H minutes, RV is exactly 0 and the target is log(eps). At H = 5 this is 21% of TGP and
   11% of USX target rows (1% of UBS); at H = 30 it is essentially zero (decision D3, `docs/DATASET_PROFILE.md`).
+- **Quote bars with seconds.** Some bid and ask bars are stamped with seconds (for example 09:30:01); they are assigned to their minute (ASML, ABR, UBS, NIO and TGP have hundreds each). Assuming that is the right reading is decision I8.
 - Bid above ask is essentially absent (at most 0.004% of minutes), and no trade bar has zero volume.
+
+**Holdout note.** The first data profiles were computed on all dates, including July and August, and two decisions (D3, D8) quoted their per-asset shares of exactly-zero targets and of retained rows. No forecast and no model score on July was ever computed. After the independent review, all profiles, features, runs and tables use bars before 2021-07-01 only (`config.DEVELOPMENT_END`), and the numbers in this report were recomputed that way; only `scripts/run_final.py` loads July.
 
 ## 3. Targets and predictors
 

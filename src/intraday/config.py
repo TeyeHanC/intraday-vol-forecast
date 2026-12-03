@@ -19,6 +19,12 @@ ASSETS = [
     "NKE", "NVDA", "TGP", "TSLA", "UAL", "UBS", "USX", "ZNGA",
 ]
 
+# The data year, and the first instant that development work may NOT see. Everything before the final test
+# (profiles, features, validation runs, sweeps, tables) is built from rows strictly before DEVELOPMENT_END;
+# only scripts/run_final.py loads July (review R3).
+DATA_YEAR = 2021
+DEVELOPMENT_END = "2021-07-01"
+
 # Forecast horizons in minutes (from the project description).
 HORIZONS = (5, 15, 30)
 

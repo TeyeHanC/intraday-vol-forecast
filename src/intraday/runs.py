@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config
+from . import config, version
 
 RESULTS_DIR = config.ROOT / "reports" / "results"
 PRED_DIR = RESULTS_DIR / "predictions"
@@ -39,12 +39,16 @@ def _paths(spec: RunSpec, root: Path = RESULTS_DIR) -> tuple[Path, Path]:
     return root / "predictions" / f"{spec.name}.parquet", root / f"{spec.name}.json"
 
 
-def exists(spec: RunSpec, root: Path = RESULTS_DIR) -> bool:
+def exists(spec: RunSpec, root: Path = RESULTS_DIR, run_version: str | None = None) -> bool:
+    """True if the run's files exist and were made by the current code (hash in the metadata)."""
     p, m = _paths(spec, root)
-    return p.exists() and m.exists()
+    if not (p.exists() and m.exists()):
+        return False
+    want = run_version if run_version is not None else version.run_version()
+    return json.loads(m.read_text()).get("version") == want
 
 
-def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path = RESULTS_DIR) -> None:
+def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path = RESULTS_DIR, run_version: str | None = None) -> None:
     p, m = _paths(spec, root)
     p.parent.mkdir(parents=True, exist_ok=True)
     out = preds.copy()
@@ -53,17 +57,24 @@ def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path =
             out[c] = out[c].astype("float32")
     out["asset"] = out["asset"].astype("category")
     out.to_parquet(p)
-    m.write_text(json.dumps({"spec": asdict(spec), "seconds": round(float(seconds), 1), "n_rows": int(len(preds)), "fits": infos}, default=float))
+    ver = run_version if run_version is not None else version.run_version()
+    # metadata is written last: a run counts as done only when both files are complete (review R12)
+    tmp = m.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"spec": asdict(spec), "version": ver, "seconds": round(float(seconds), 1), "n_rows": int(len(preds)), "fits": infos}, default=float))
+    tmp.replace(m)
 
 
 def load_preds(spec: RunSpec, root: Path = RESULTS_DIR) -> pd.DataFrame:
     return pd.read_parquet(_paths(spec, root)[0])
 
 
-def load_specs(root: Path = RESULTS_DIR) -> list[tuple[RunSpec, dict]]:
-    """All saved runs as (spec, meta) pairs."""
+def load_specs(root: Path = RESULTS_DIR, current_only: bool = True) -> list[tuple[RunSpec, dict]]:
+    """Saved runs as (spec, meta) pairs; by default only runs made by the current code."""
     out = []
+    want = version.run_version()
     for m in sorted(Path(root).glob("*.json")):
         meta = json.loads(m.read_text())
+        if current_only and meta.get("version") != want:
+            continue
         out.append((RunSpec(**meta["spec"]), meta))
     return out

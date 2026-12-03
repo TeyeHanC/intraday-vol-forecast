@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config, cross_asset, features, io, targets
+from . import config, cross_asset, features, io, targets, version
 
 TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}")]
 
@@ -36,18 +36,28 @@ def build_own_from_grid(grid: pd.DataFrame, horizons=config.HORIZONS) -> pd.Data
     return pd.concat([feats, tg.astype("float64")], axis=1)
 
 
-def load_own(assets=config.ASSETS, raw_dir: Path | None = None, cache: bool = True) -> dict[str, pd.DataFrame]:
-    """Own predictors and targets for each asset, cached as parquet."""
+def load_own(
+    assets=config.ASSETS, raw_dir: Path | None = None, cache: bool = True, stage: str = "dev"
+) -> dict[str, pd.DataFrame]:
+    """Own predictors and targets for each asset, cached as parquet.
+
+    ``stage='dev'`` reads only bars before ``config.DEVELOPMENT_END`` (the final test month is never loaded);
+    ``stage='final'`` reads everything and is for scripts/run_final.py only. The cache folder carries the stage and
+    the hash of the data-pipeline code, so a changed implementation never reuses an old file."""
+    if stage not in ("dev", "final"):
+        raise ValueError("stage must be 'dev' or 'final'")
+    end_before = config.DEVELOPMENT_END if stage == "dev" else None
+    folder = config.PROCESSED_DIR / f"{stage}_{version.data_version()}"
     out = {}
     for a in assets:
-        path = config.PROCESSED_DIR / f"own_{a}.parquet"
+        path = folder / f"own_{a}.parquet"
         if cache and path.exists() and raw_dir is None:
             out[a] = pd.read_parquet(path)
             continue
-        grid, _ = io.load_asset(a, raw_dir)
+        grid, _ = io.load_asset(a, raw_dir, end_before=end_before)
         f = build_own_from_grid(grid)
         if cache and raw_dir is None:
-            config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=True)
             f.to_parquet(path)
         out[a] = f
     return out

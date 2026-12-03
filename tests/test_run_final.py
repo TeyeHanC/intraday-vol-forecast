@@ -34,7 +34,7 @@ def test_refuses_an_incomplete_choice(tmp_path):
 def test_refuses_a_second_run_unless_allowed(tmp_path):
     log = tmp_path / "log.json"
     log.write_text("[]")
-    with pytest.raises(SystemExit, match="already run"):
+    with pytest.raises(SystemExit, match="already started"):
         rf.check_guard(True, False, _choice(tmp_path), log)
     assert rf.check_guard(True, True, _choice(tmp_path), log)["15"]["model"] == "xgb"
 
@@ -42,3 +42,22 @@ def test_refuses_a_second_run_unless_allowed(tmp_path):
 def test_the_final_test_was_never_run_by_accident():
     assert not (ROOT / "reports" / "results" / "final").exists()
     assert not (ROOT / "reports" / "final_choice.json").exists()
+
+
+def test_started_marker_is_created_before_scoring_and_blocks_a_repeat(tmp_path):
+    marker = tmp_path / "final" / "STARTED.json"
+    rf.reserve_attempt(marker, {"15": {"model": "xgb"}})
+    assert marker.exists() and "xgb" in marker.read_text()
+    # a crash after this point leaves the marker, and the guard sees it even though RUN_LOG was never written
+    with pytest.raises(SystemExit, match="already started"):
+        rf.check_guard(True, False, _choice(tmp_path), tmp_path / "final" / "RUN_LOG.json", marker)
+    with pytest.raises(SystemExit, match="already exists"):
+        rf.reserve_attempt(marker, {})
+
+
+def test_rerun_keeps_the_history_of_markers(tmp_path):
+    marker = tmp_path / "STARTED.json"
+    rf.reserve_attempt(marker, {"a": 1})
+    rf.reserve_attempt(marker, {"a": 2}, allow_rerun=True)
+    old = [p for p in tmp_path.glob("STARTED.*.json")]
+    assert len(old) == 1 and '"a": 1' in old[0].read_text() and '"a": 2' in marker.read_text()

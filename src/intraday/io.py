@@ -174,11 +174,20 @@ def to_rth_grid(merged: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def load_asset(asset: str, raw_dir: Path | None = None) -> tuple[pd.DataFrame, dict]:
-    """Load one asset: returns (RTH minute-grid frame, diagnostics dict)."""
+def load_asset(asset: str, raw_dir: Path | None = None, end_before=None) -> tuple[pd.DataFrame, dict]:
+    """Load one asset: returns (RTH minute-grid frame, diagnostics dict).
+
+    ``end_before`` (Eastern time, e.g. ``"2021-07-01"``) drops every bar at or after that instant from all three
+    blocks before anything else is computed, so a development run cannot see the final test period."""
     raw_dir = Path(raw_dir) if raw_dir is not None else config.RAW_DIR
     path = raw_dir / f"{asset}.csv"
     blocks = read_blocks(path)
+    if end_before is not None:
+        cut = pd.Timestamp(end_before).tz_localize(None) if pd.Timestamp(end_before).tzinfo is None else pd.Timestamp(end_before).tz_convert(config.TIMEZONE).tz_localize(None)
+        for name, frame in blocks.items():
+            attrs = dict(frame.attrs)
+            blocks[name] = frame[frame.index < cut]
+            blocks[name].attrs.update(attrs)
     merged = merge_blocks(blocks, asset)
     grid = to_rth_grid(merged)
     return grid, diagnostics(blocks, merged, grid, asset)

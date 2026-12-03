@@ -27,7 +27,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F02 | 解析两种时间戳格式，去除重复 | 3 | `io.parse_timestamps` | `test_io` | all |  | 已完成 | 549e36b |
 | F03 | 按时间戳合并三块数据（不按行），统一为美东时间 | 3 | `io.merge_blocks` | `test_io` | all |  | 已完成（待复核） | 549e36b |
 | F04 | 生成常规交易时段的分钟网格，缺失分钟显式标出 | 3 | `io.to_rth_grid`, `io.load_asset` | `test_io` | all |  | 已完成（待复核） | 549e36b |
-| F05 | 对 17 个文件做数据检查（profile） | 3 | `scripts/profile_data.py` | run on real data | D8, D16, D17 |  | 已完成 | d7eb526 |
+| F05 | 对 17 个文件做数据检查（profile） | 3 | `scripts/profile_data.py` | run on real data | D8, D16, D17 |  | 进行中 | d7eb526 |
 | F06 | 一分钟对数收益、未来已实现波动率 RV、目标 log RV | 2 | `targets.build_targets` | `test_targets`, `test_validation` | RQ1-RQ4 |  | 已完成（待复核） | 47d52df |
 | F07 | 缺失分钟的处理策略（日内沿用上一笔成交价） | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | `test_targets` | D8 |  | 已完成（待复核） | d7eb526 |
 | F08 | 前 10% 高波动标签（阈值只用训练集计算） | 2 | `targets.top_decile_threshold`, `high_vol_label` | `test_targets` | RQ5 |  | 已完成 | 47d52df |
@@ -58,7 +58,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F33 | 提交包：README，以及能直接运行的干净代码 | upload | `README.md` |  | upload | Claude | 进行中 |  |
 | F34 | 团队工作流：贡献指南、PR 模板、提交模板、进度汇总脚本 | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | `test_matrix_status` | summarizing work |  | 已完成 | commit tagged `[F34]` |
 | F35 | 中文版功能矩阵（状态列由英文版自动生成）和中文工作步骤 | all | `scripts/sync_zh_matrix.py`, `docs/zh/`, `docs/FEATURE_MATRIX.zh.md`, `CONTRIBUTING.zh.md` | `test_zh_matrix_sync` | team usability |  | 已完成 | commit tagged `[F35]` |
-| F36 | 开发阶段与最终阶段分离（验证工作不加载 7 月数据）；缓存和运行结果带数据与代码版本 | 6 | `config.DEVELOPMENT_END`, `io.load_asset(end_before=)`, `dataset.load_own(stage=)`, `runs` version | `test_stage_and_version` | R3, R12 | Claude | 进行中 |  |
+| F36 | 开发阶段与最终阶段分离（验证工作不加载 7 月数据）；缓存和运行结果带数据与代码版本 | 6 | `config.DEVELOPMENT_END`, `io.load_asset(end_before=)`, `dataset.load_own(stage=)`, `runs` version | `test_stage_and_version` | R3, R12 | Claude | 已完成（待复核） | commit tagged `[F36]` |
 | F37 | 原始数据修正：带秒偏移的报价 K 线归入所在分钟；文件最后一根 K 线之后的分钟不算交易时段 | 3 | `io.read_blocks`, `io.to_rth_grid`, `targets.build_targets` | `test_io`, `test_targets` | R6, R7 | Claude | 已完成（待复核） | commit tagged `[F37]` |
 | F38 | 按折叠拟合的预处理：时段成交量基线、按资产标准化、分类阈值，只用拟合行，内层调参时也一样 | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | `test_prep`, `test_pipelines` | R1, R2 | Claude | 进行中 |  |
 | F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 进行中 |  |

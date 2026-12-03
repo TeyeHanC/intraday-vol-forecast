@@ -26,8 +26,7 @@ import pandas as pd
 
 from intraday import config, dataset, pipelines, runs, validation
 
-YEAR = 2021
-FOLDS = {f.name: f for f in validation.make_folds(YEAR)}
+FOLDS = {f.name: f for f in validation.make_folds(config.DATA_YEAR)}
 
 
 def make_specs(exps, horizons, folds, models=None) -> list[runs.RunSpec]:

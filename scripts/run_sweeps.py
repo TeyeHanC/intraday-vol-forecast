@@ -22,7 +22,7 @@ import xgboost as xgb
 from intraday import config, dataset, models, pipelines, runs, validation
 
 H = 15
-FOLD = validation.make_folds(2021)[3]
+FOLD = validation.make_folds(config.DATA_YEAR)[3]
 XGB_BASE = dict(max_depth=6, min_child_weight=100, learning_rate=0.1, subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0, reg_alpha=0.0)
 XGB_VARY = {
     "learning_rate": (0.03, 0.1, 0.3),

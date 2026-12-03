@@ -34,7 +34,7 @@ from intraday import config, dataset, evaluation as ev, runs, validation
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = runs.RESULTS_DIR / "tables"
 FIGS = ROOT / "reports" / "figures"
-FOLDS = {f.name: f for f in validation.make_folds(2021)}
+FOLDS = {f.name: f for f in validation.make_folds(config.DATA_YEAR)}
 HORIZONS = config.HORIZONS
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"

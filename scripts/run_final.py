@@ -28,9 +28,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CHOICE = ROOT / "reports" / "final_choice.json"
 OUT = ROOT / "reports" / "results" / "final"
 LOG = OUT / "RUN_LOG.json"
+STARTED = OUT / "STARTED.json"
 
 
-def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHOICE, log_path: Path = LOG) -> dict:
+def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHOICE, log_path: Path = LOG, started_path: Path | None = None) -> dict:
     """Return the chosen settings, or exit with a message if the run is not allowed."""
     if not confirm_frozen:
         raise SystemExit("Refusing to run: pass --confirm-frozen once every modelling choice is final (the July test set may be used once).")
@@ -40,9 +41,23 @@ def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHO
     missing = [str(h) for h in (5, 15, 30) if str(h) not in choice]
     if missing:
         raise SystemExit(f"Refusing to run: {choice_path} has no entry for horizon(s) {', '.join(missing)}.")
-    if log_path.exists() and not allow_rerun:
-        raise SystemExit(f"Refusing to run: the final test was already run (see {log_path}). Pass --allow-rerun only if the team accepts a second look.")
+    started = started_path if started_path is not None else log_path.with_name("STARTED.json")
+    if (log_path.exists() or started.exists()) and not allow_rerun:
+        raise SystemExit(f"Refusing to run: the final test was already started or run (see {started} and {log_path}). Pass --allow-rerun only if the team accepts a second look.")
     return choice
+
+
+def reserve_attempt(started_path: Path, choice: dict, allow_rerun: bool = False) -> None:
+    """Create the STARTED marker BEFORE any July data is read, by exclusive creation: a crash after this point still
+    leaves the marker, so an interrupted attempt cannot be silently repeated (review R12). With --allow-rerun an old
+    marker is renamed, never deleted, so the history of looks at the test set stays visible."""
+    started_path.parent.mkdir(parents=True, exist_ok=True)
+    if started_path.exists():
+        if not allow_rerun:
+            raise SystemExit(f"Refusing to run: {started_path} already exists.")
+        started_path.rename(started_path.with_name(f"STARTED.{dt.datetime.now():%Y%m%dT%H%M%S}.json"))
+    with open(started_path, "x") as f:
+        f.write(json.dumps({"time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice}, indent=2))
 
 
 def main(argv=None) -> None:
@@ -51,13 +66,14 @@ def main(argv=None) -> None:
     ap.add_argument("--allow-rerun", action="store_true")
     a = ap.parse_args(argv)
     choice = check_guard(a.confirm_frozen, a.allow_rerun)
+    reserve_attempt(STARTED, choice, a.allow_rerun)
 
     import pandas as pd
 
     from intraday import config, dataset, evaluation as ev, pipelines, validation
 
-    fold = validation.final_fold(2021)
-    own = dataset.load_own()
+    fold = validation.final_fold(config.DATA_YEAR)
+    own = dataset.load_own(stage="final")                    # the only place July is loaded
     long = dataset.stack(dataset.attach_cross(own))
     OUT.mkdir(parents=True, exist_ok=True)
     rows = []

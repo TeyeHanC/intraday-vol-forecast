@@ -1,0 +1,73 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from intraday import config, dataset, io, runs, version
+from tests.helpers import write_raw_csv
+
+N = 390
+
+
+def _day_rows(date, n=N):
+    m, d, y = date.month, date.day, date.strftime("%y")
+    return [(f"{m}/{d}/{y} {9 + (30 + k) // 60}:{(30 + k) % 60:02d}", 100.0 + 0.01 * k) for k in range(n)]
+
+
+def _raw(tmp_path, dates):
+    rows = [r for d in dates for r in _day_rows(pd.Timestamp(d))]
+    return write_raw_csv(tmp_path / "S.csv", "S", rows, rows, rows)
+
+
+def test_development_stage_never_loads_the_final_month(tmp_path):
+    _raw(tmp_path, ["2021-06-29", "2021-06-30", "2021-07-01", "2021-07-02"])
+    dev, ddiag = io.load_asset("S", tmp_path, end_before=config.DEVELOPMENT_END)
+    full, _ = io.load_asset("S", tmp_path)
+    assert dev.index.max() < pd.Timestamp("2021-07-01", tz=config.TIMEZONE)
+    assert full.index.max() >= pd.Timestamp("2021-07-02", tz=config.TIMEZONE)
+    assert ddiag["last_trade"] < pd.Timestamp("2021-07-01")                  # diagnostics do not leak July either
+    assert ddiag["n_trade_rows"] == 2 * N
+    own_dev = dataset.load_own(["S"], raw_dir=tmp_path, cache=False, stage="dev")["S"]
+    own_final = dataset.load_own(["S"], raw_dir=tmp_path, cache=False, stage="final")["S"]
+    assert len(own_dev) == 2 * N and len(own_final) == 4 * N
+
+
+def test_unknown_stage_is_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        dataset.load_own(["S"], raw_dir=tmp_path, cache=False, stage="test")
+
+
+def test_versions_change_with_the_code_they_cover(tmp_path, monkeypatch):
+    base_d, base_r = version.data_version(), version.run_version()
+    assert len(base_d) == 10 and base_d != base_r
+    fake = tmp_path / "pkg"
+    fake.mkdir()
+    for f in version.DATA_FILES + version.FIT_FILES:
+        (fake / f).write_text("x")
+    monkeypatch.setattr(version, "PKG", fake)
+    d1, r1 = version.data_version(), version.run_version()
+    (fake / "models.py").write_text("changed")
+    assert version.data_version() == d1 and version.run_version() != r1      # fitting code changes runs, not the data set
+    (fake / "features.py").write_text("changed")
+    assert version.data_version() != d1
+
+
+def test_a_run_made_by_older_code_is_not_reused(tmp_path):
+    spec = runs.RunSpec("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1")
+    idx = pd.date_range("2021-03-01 09:30", periods=3, freq="1min", tz=config.TIMEZONE)
+    preds = pd.DataFrame({"asset": list("AAA"), "pred": 1.0, "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01}, index=idx)
+    runs.save(spec, preds, [], 1.0, tmp_path, run_version="old")
+    assert runs.exists(spec, tmp_path, run_version="old")
+    assert not runs.exists(spec, tmp_path)                                    # current code has a different hash
+    assert runs.load_specs(tmp_path) == []                                    # and stale runs are not loaded for tables
+    assert len(runs.load_specs(tmp_path, current_only=False)) == 1
+
+
+def test_a_run_without_its_metadata_file_does_not_count(tmp_path):
+    spec = runs.RunSpec("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1")
+    idx = pd.date_range("2021-03-01 09:30", periods=2, freq="1min", tz=config.TIMEZONE)
+    preds = pd.DataFrame({"asset": list("AA"), "pred": 1.0, "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01}, index=idx)
+    runs.save(spec, preds, [], 1.0, tmp_path, run_version="v")
+    (tmp_path / f"{spec.name}.json").unlink()                                 # interrupted after the predictions were written
+    assert not runs.exists(spec, tmp_path, run_version="v")
