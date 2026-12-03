@@ -189,3 +189,46 @@ def test_the_order_of_rows_does_not_change_tied_score_metrics():
     m1 = ev.classification_metrics(ev.common_predictions([a, b])[0])
     m2 = ev.classification_metrics(ev.common_predictions([shuffled, b])[0])
     assert m1["recall_at_flag"] == m2["recall_at_flag"] and m1["precision_at_flag"] == m2["precision_at_flag"]
+
+
+def _prod(n=30, seed=0):
+    d = frame(n, seed)
+    d["gap"] = 0.0
+    d["nret"] = 15.0
+    return d
+
+
+def test_discrete_audit_fields_must_be_exactly_equal():
+    """Review R28: counts 15 and 14.999999 were accepted and a later `== 15` filter then picked different rows."""
+    a, b = _prod(), _prod()
+    b.iloc[3, b.columns.get_loc("nret")] = 14.999999
+    with pytest.raises(ValueError, match="'nret' differs"):
+        ev.common_predictions([a, b])
+    c = _prod()
+    c["mso"] = c["mso"].astype(float)
+    c.iloc[2, c.columns.get_loc("mso")] += 1e-9
+    with pytest.raises(ValueError, match="'mso' differs"):
+        ev.common_predictions([_prod(), c])
+
+
+def test_a_reference_column_missing_from_one_frame_is_an_error_and_required_columns_are_enforced():
+    a, b = _prod(), _prod()
+    with pytest.raises(ValueError, match="present in some compared frames"):
+        ev.common_predictions([a, b.drop(columns=["nret"])])
+    with pytest.raises(ValueError, match="required column"):
+        ev.common_predictions([frame(), frame()], require=ev.PRODUCTION_COLUMNS)
+    ca, cb = ev.common_predictions([a, b], require=ev.PRODUCTION_COLUMNS)
+    assert len(ca) == len(cb) == len(a)
+
+
+def test_continuous_references_have_no_absolute_slack_near_zero():
+    """Review R28: realized volatilities near the floor differed by 1e-6 and passed, giving QLIKE 0 against 0.66 for identical forecasts."""
+    a, b = _prod(), _prod()
+    a["rv"] = 1e-6
+    b["rv"] = 2e-6
+    with pytest.raises(ValueError, match="'rv' differs"):
+        ev.common_predictions([a, b])
+    a["rv"] = 1e-6
+    b["rv"] = 1e-6 * (1 + 1e-9)                                     # float noise is fine
+    ca, cb = ev.common_predictions([a, b])
+    assert len(ca) == len(cb)

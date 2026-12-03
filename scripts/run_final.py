@@ -132,7 +132,7 @@ def score_horizon(long, fold, h: int, c: dict, gap: int | None = None):
     fs = c.get("feature_set", "ALL")
     base, _ = pipelines.run_fold(long, fold, h, "baseline", "pooled", gap=gap)
     pred, infos = pipelines.run_fold(long, fold, h, c["model"], c["pipeline"], feature_set=fs, gap=gap)
-    pred_c, base_c = ev.common_predictions([pred, base])
+    pred_c, base_c = ev.common_predictions([pred, base], require=ev.PRODUCTION_COLUMNS)
     name = f"{c['model']} {c['pipeline']}"
     for label, f in (("baseline", base_c), (name, pred_c)):
         rows.append({"H": h, "task": "reg", "model": label, **ev.regression_metrics(f)})
@@ -146,7 +146,7 @@ def score_horizon(long, fold, h: int, c: dict, gap: int | None = None):
         k = c["clf"]
         cb, _ = pipelines.run_fold(long, fold, h, "baseline", "pooled", task="clf", gap=gap)
         cp, cinfo = pipelines.run_fold(long, fold, h, k["model"], k["pipeline"], task="clf", feature_set=fs, gap=gap)
-        cp_c, cb_c = ev.common_predictions([cp, cb])
+        cp_c, cb_c = ev.common_predictions([cp, cb], require=ev.PRODUCTION_COLUMNS)
         for label, f, is_prob in (("baseline", cb_c, False), (f"{k['model']} {k['pipeline']}", cp_c, True)):
             rows.append({"H": h, "task": "clf", "model": label, **ev.classification_metrics(f, probability=is_prob)})
             sliced = ev.add_slices(f, regime)

@@ -64,8 +64,8 @@ def load_all() -> dict[runs.RunSpec, pd.DataFrame]:
 
 
 def common(frames: list[pd.DataFrame]) -> list[pd.DataFrame]:
-    """Shared definition of the rows every compared run predicted (evaluation.common_predictions)."""
-    return ev.common_predictions(frames)
+    """Shared definition of the rows every compared run predicted (evaluation.common_predictions), with the full saved schema required."""
+    return ev.common_predictions(frames, require=ev.PRODUCTION_COLUMNS)
 
 
 def expected_specs(select) -> set[runs.RunSpec]:
@@ -436,7 +436,7 @@ def classification(all_runs, regime_by_fold):
     axes[1].plot([0, top], [0, top], color=INK2, linewidth=1.0, linestyle=":")
     axes[1].set_xlim(0, top), axes[1].set_ylim(0, top)
     axes[1].set_xlabel("mean predicted probability"), axes[1].set_ylabel("observed frequency")
-    axes[1].set_title("Calibration (10 equal-count bins)", loc="left")
+    axes[1].set_title("Calibration (up to 10 probability-quantile bins)", loc="left")
     axes[1].legend(loc="upper left")
     fig.tight_layout()
     save(fig, "fig6_classification.png")
@@ -455,18 +455,17 @@ def loao(all_runs):
     if any(n not in all_runs for n in need):
         print("skipping leave-one-asset-out table: the runs it is compared with are not all present")
         return pd.DataFrame()
+    # every run shown in the table (both model families, leave-one-asset-out and the three comparators) is cut to ONE set of rows
+    members = sorted([s_ for s_ in loao_specs] + [s_ for s_ in need if s_.exp == "e1"], key=lambda r: r.name)
+    frames = common([all_runs[s_] for s_ in members])
+    if len(frames[0]) == 0:
+        print("skipping leave-one-asset-out table: no rows are shared by all models in it")
+        return pd.DataFrame()
     rows = []
-    for ls in loao_specs:
-        fold, h = ls.fold, ls.horizon
-        comps = [(ls, all_runs[ls])]
-        for s in all_runs:
-            if s.exp == "e1" and s.horizon == h and s.fold == fold and s.model == ls.model and s.pipeline in ("pooled", "pooled_ids", "per_asset"):
-                comps.append((s, all_runs[s]))
-        fr = common([f for _, f in comps])
-        for (s, _), f in zip(comps, fr):
-            for a, ff in f.groupby("asset"):
-                m = ev.regression_metrics(ff)
-                rows.append({"model": ls.model, "pipeline": s.pipeline, "asset": a, "rmse": m["rmse"], "r2_oos": m["r2_oos"], "n": m["n"]})
+    for spec, f in zip(members, frames):
+        for a, ff in f.groupby("asset"):
+            m = ev.regression_metrics(ff)
+            rows.append({"model": spec.model, "pipeline": spec.pipeline, "asset": a, "rmse": m["rmse"], "r2_oos": m["r2_oos"], "n": m["n"]})
     t = pd.DataFrame(rows)
     table(t, "loao.csv", index=False)
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2), sharex=True)

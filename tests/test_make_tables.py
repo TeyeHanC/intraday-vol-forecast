@@ -15,7 +15,7 @@ from intraday import config, runs  # noqa: E402
 def _preds(keys, seed):
     idx = pd.DatetimeIndex([k[0] for k in keys], tz=config.TIMEZONE)
     rng = np.random.default_rng(seed)
-    return pd.DataFrame({"asset": [k[1] for k in keys], "pred": rng.normal(size=len(keys)), "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01}, index=idx)
+    return pd.DataFrame({"asset": [k[1] for k in keys], "pred": rng.normal(size=len(keys)), "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01, "gap": 0.0, "nret": 15.0}, index=idx)
 
 
 def test_common_rows_keeps_only_rows_every_run_predicted():

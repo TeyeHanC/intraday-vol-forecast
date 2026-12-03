@@ -39,17 +39,31 @@ def _keys(f: pd.DataFrame) -> pd.MultiIndex:
     return pd.MultiIndex.from_arrays([f.index, f["asset"].astype(str)])
 
 
-def common_predictions(frames: list[pd.DataFrame], tol: float = 1e-6) -> list[pd.DataFrame]:
-    """Cut prediction frames to the (time, asset) rows that EVERY frame predicted with finite values in every frame,
-    in one canonical order, and verify that the reference columns (target, realized volatility, baseline, minutes since open,
-    gap flags) are the same in all frames on those rows.
+DISCRETE_COLUMNS = ("mso", "gap", "nret")        # integer-valued audit fields: must be exactly equal
+PRODUCTION_COLUMNS = ("asset", "pred", "base", "y", "rv", "mso", "gap", "nret")   # what every saved run carries
 
-    Raises ValueError for a duplicate key or for reference columns that differ between frames (the keys can match while the
-    saved targets or baselines do not). Returns frames with zero rows when nothing is shared."""
+
+def common_predictions(frames: list[pd.DataFrame], rtol: float = 1e-6, require: tuple = ()) -> list[pd.DataFrame]:
+    """Cut prediction frames to the (time, asset) rows that EVERY frame predicted with finite values in every frame, in one
+    canonical order, and verify that the reference columns are the same in all frames on those rows.
+
+    Checks (each raises ValueError): a duplicate key; a column in ``require`` missing from any frame; a reference column present
+    in some frames but not in others; discrete audit fields (``mso``, ``gap``, ``nret``) that are not exactly equal (an inexact
+    count would make a later ``== H`` filter pick different rows in different frames); continuous references (``y``, ``rv``,
+    ``base``) that differ by more than ``rtol`` relative to their value (no absolute slack, so values near zero must match too).
+    Returns frames with zero rows when nothing is shared. Pass ``require=PRODUCTION_COLUMNS`` for saved runs (review R16, R23, R28)."""
+    for c in require:
+        for f in frames:
+            if c != "asset" and c not in f:
+                raise ValueError(f"required column {c!r} is missing from a prediction frame")
     keys = [_keys(f) for f in frames]
     for k in keys:
         if not k.is_unique:
             raise ValueError("duplicate (time, asset) key in a prediction frame")
+    for c in REFERENCE_COLUMNS:
+        have = [c in f for f in frames]
+        if any(have) and not all(have):
+            raise ValueError(f"reference column {c!r} is present in some compared frames and missing in others")
     inter = keys[0]
     for k in keys[1:]:
         inter = inter.intersection(k)
@@ -65,9 +79,13 @@ def common_predictions(frames: list[pd.DataFrame], tol: float = 1e-6) -> list[pd
         g = f[k.isin(good_keys)]
         out.append(g.iloc[_keys(g).argsort()])                  # canonical order: time, then asset
     for c in REFERENCE_COLUMNS:
-        present = [f for f in out if c in f]
-        for other in present[1:]:
-            if not np.allclose(present[0][c].to_numpy(dtype=float), other[c].to_numpy(dtype=float), rtol=tol, atol=tol, equal_nan=True):
+        if c not in out[0]:
+            continue
+        ref = out[0][c].to_numpy(dtype=float)
+        for other in out[1:]:
+            val = other[c].to_numpy(dtype=float)
+            same = np.array_equal(ref, val, equal_nan=True) if c in DISCRETE_COLUMNS else np.allclose(ref, val, rtol=rtol, atol=0.0, equal_nan=True)
+            if not same:
                 raise ValueError(f"reference column {c!r} differs between the compared prediction frames")
     return out
 

@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 55 项，已完成 49 项，进行中 6 项，未开始 0 项。
+进度：共 55 项，已完成 50 项，进行中 5 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -74,7 +74,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F49 | 更正冒烟结果的叙述、报告和回应的措辞、README 重跑说明 | all | `docs/reviews/`, `reports/report.md`, `README.md` |  | R25, R24, R14 | Claude | 已完成（待复核） | commit tagged `[F49]` |
 | F50 | 按当时可得信息构造特征：价格类特征和同伴特征不依赖 t 之后的记录（交易时段标记只决定“标签是否存在”）；最终阶段数据以 7 月底为上界 | 3, 6 | `features.price_vol`, `dataset.load_own`, `config.FINAL_END` | `test_features`, `test_dataset` | R26 | Claude | 已完成（待复核） | commit tagged `[F50]` |
 | F51 | 最终测试的只追加尝试记录（每次尝试一个独占文件和一个输出文件夹，守卫认账历史），以及严格的选择格式 | 6 | `scripts/run_final.py`, `README.md` | `test_run_final` | R27, R31 | Claude | 已完成（待复核） | commit tagged `[F51]` |
-| F52 | 比较的完整性：模式完整、离散审计字段必须完全相等、连续参考列用严格容差、留一资产在所有展示的模型间对齐 | 7 | `evaluation.common_predictions`, `make_tables.py` | `test_evaluation`, `test_make_tables` | R28, R32 | Claude | 进行中 |  |
+| F52 | 比较的完整性：模式完整、离散审计字段必须完全相等、连续参考列用严格容差、留一资产在所有展示的模型间对齐 | 7 | `evaluation.common_predictions`, `make_tables.py` | `test_evaluation`, `test_make_tables` | R28, R32 | Claude | 已完成（待复核） | commit tagged `[F52]` |
 | F53 | 内容身份：原始文件哈希和依赖版本在每个进程里固定一次，运行元数据含预测文件校验和，汇总和扫描结果作为同一代发布 | 6 | `version.py`, `runs.py`, `make_tables.py`, `run_sweeps.py` | `test_stage_and_version` | R29, R30 | Claude | 进行中 |  |
 | F54 | 真实预测器边界上的集成测试（交给拟合函数的矩阵、离散参考字段、标记轮换被打断的情形） | 6, 7 | `tests/` | `test_pipelines`, `test_evaluation`, `test_run_final` | mutation survivors | Claude | 进行中 |  |
 | F55 | 记录剩余假设：冻结基线与历史基线、标记阈值处的并列规则、7 月暴露的措辞、缺失的一根 K 线不等于没有成交 | all | `reports/report.md`, `docs/` |  | R33 | Claude | 进行中 |  |
