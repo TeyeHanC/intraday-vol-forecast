@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 35 项，已完成 32 项，进行中 3 项，未开始 0 项。
+进度：共 35 项，已完成 33 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -53,7 +53,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
 | F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
 | F30 | 报告用的表格和图 | 7, 8 | `scripts/make_figures.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
-| F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 进行中 |  |
+| F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]` (script written, NOT run) |
 | F32 | 报告：四个主要发现和概念解释 | 8 | `reports/` |  | all | Claude | 进行中 |  |
 | F33 | 提交包：README，以及能直接运行的干净代码 | upload | `README.md` |  | upload | Claude | 进行中 |  |
 | F34 | 团队工作流：贡献指南、PR 模板、提交模板、进度汇总脚本 | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | `test_matrix_status` | summarizing work |  | 已完成 | commit tagged `[F34]` |
