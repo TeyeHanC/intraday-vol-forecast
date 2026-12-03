@@ -3,7 +3,8 @@
     python scripts/run_sweeps.py
 
 Pooled model with asset indicators, horizon 15, trained on January-May and scored on June (validation fold 4).
-Nothing here selects a model; the tables show how validation RMSE moves with each setting.
+Nothing here selects a model; the tables show how validation RMSE moves with each setting. The XGBoost sweep changes one setting
+at a time around the fixed base configuration XGB_BASE below (not around the tuned defaults of models.py), with a fixed tree count.
 Writes reports/results/sweeps_linear.csv and sweeps_xgb.csv.
 """
 
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from intraday import config, dataset, models, pipelines, runs, validation
+from intraday import config, dataset, models, pipelines, prep, runs, validation, version
 
 H = 15
 FOLD = validation.make_folds(config.DATA_YEAR)[3]
@@ -37,18 +38,17 @@ TREES = 400
 CHECK = (25, 50, 100, 200, 400)
 
 
-def prepare():
-    own = dataset.load_own()
-    long = dataset.stack(dataset.attach_cross(own))
+def prepare(long=None, fold=FOLD, horizon: int = H):
+    """Training and validation data of the sweep: the same preparation as the pooled_ids pipeline (time-of-day baseline,
+    per-asset normalization and asset indicators fitted on the fold's training rows), built with ``prep.FoldPrep``."""
+    if long is None:
+        long = dataset.stack(dataset.attach_cross(dataset.load_own()))
     cols = dataset.ablation_columns(long, "ALL")
-    tr, va = pipelines._masks(long, FOLD, H, config.GAP_MINUTES)
-    assets = long["asset"].astype(str)
-    norm = pipelines.AssetNormalizer(pipelines.normalizer_columns(cols)).fit(long.loc[tr, cols], assets[tr])
-    both = tr | va
-    Xn = pipelines._add_ids(norm.transform(long.loc[both, cols], assets[both]), assets[both], long["asset"].cat.categories)
-    tr_in, va_in = tr[both], va[both]
-    y = long.loc[both, f"y_{H}"].to_numpy()
-    return Xn[tr_in], y[tr_in], Xn[va_in], y[va_in]
+    tr, va = pipelines._masks(long, fold, horizon, config.GAP_MINUTES)
+    Ftr, Fva = long[tr], long[va]
+    all_rows = np.ones(len(Ftr), dtype=bool)
+    p = prep.FoldPrep(cols, horizon, "reg", True, long["asset"].cat.categories).fit(Ftr, all_rows)
+    return p.transform(Ftr, fit_rows=all_rows), p.target(Ftr).to_numpy(), p.transform(Fva), p.target(Fva).to_numpy()
 
 
 def rmse(a, b) -> float:
@@ -94,6 +94,7 @@ def main() -> None:
     runs.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     linear_sweep(Xtr, ytr, Xva, yva).to_csv(runs.RESULTS_DIR / "sweeps_linear.csv", index=False)
     xgb_sweep(Xtr, ytr, Xva, yva).to_csv(runs.RESULTS_DIR / "sweeps_xgb.csv", index=False)
+    (runs.RESULTS_DIR / "sweeps_VERSION.txt").write_text(f"run_version {version.run_version()}\n")      # make_tables checks this stamp
     print("done")
 
 

@@ -21,6 +21,7 @@ import datetime as dt
 import json
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -30,6 +31,41 @@ CHOICE = ROOT / "reports" / "final_choice.json"
 OUT = ROOT / "reports" / "results" / "final"
 LOG = OUT / "RUN_LOG.json"
 STARTED = OUT / "STARTED.json"
+
+
+REG_MODELS = ("ridge", "lasso", "xgb")
+CLF_MODELS = ("logit", "xgb")
+PIPELINES = ("per_asset", "pooled", "pooled_ids")
+FEATURE_SETS = ("ALL", "T", "TQ", "W_short", "W_long")
+
+
+def validate_frozen_choices(choice: dict) -> dict:
+    """Refuse an incomplete or invalid frozen choice BEFORE the one-look marker is created or any July data is read (review R20)."""
+    problems = []
+    for h in ("5", "15", "30"):
+        c = choice.get(h)
+        if not isinstance(c, dict):
+            problems.append(f"horizon {h}: missing")
+            continue
+        if c.get("model") not in REG_MODELS:
+            problems.append(f"horizon {h}: model must be one of {REG_MODELS}, got {c.get('model')!r}")
+        if c.get("pipeline") not in PIPELINES:
+            problems.append(f"horizon {h}: pipeline must be one of {PIPELINES}, got {c.get('pipeline')!r}")
+        if c.get("feature_set", "ALL") not in FEATURE_SETS:
+            problems.append(f"horizon {h}: feature_set must be one of {FEATURE_SETS}, got {c.get('feature_set')!r}")
+        if "clf" in c:
+            k = c["clf"]
+            if not isinstance(k, dict) or k.get("model") not in CLF_MODELS or k.get("pipeline") not in PIPELINES:
+                problems.append(f"horizon {h}: clf needs a model in {CLF_MODELS} and a pipeline in {PIPELINES}")
+    if problems:
+        raise SystemExit("Refusing to run: the frozen choice is not valid:\n  " + "\n  ".join(problems))
+    return choice
+
+
+def window_of(c: dict) -> str:
+    """The rolling-window configuration a frozen choice was made with (feature sets W_short and W_long come from E6)."""
+    fs = c.get("feature_set", "ALL")
+    return fs[2:] if fs.startswith("W_") else "base"
 
 
 def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHOICE, log_path: Path = LOG, started_path: Path | None = None) -> dict:
@@ -42,6 +78,7 @@ def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHO
     missing = [str(h) for h in (5, 15, 30) if str(h) not in choice]
     if missing:
         raise SystemExit(f"Refusing to run: {choice_path} has no entry for horizon(s) {', '.join(missing)}.")
+    validate_frozen_choices(choice)
     started = started_path if started_path is not None else log_path.with_name("STARTED.json")
     if (log_path.exists() or started.exists()) and not allow_rerun:
         raise SystemExit(f"Refusing to run: the final test was already started or run (see {started} and {log_path}). Pass --allow-rerun only if the team accepts a second look.")
@@ -56,7 +93,7 @@ def reserve_attempt(started_path: Path, choice: dict, allow_rerun: bool = False)
     if started_path.exists():
         if not allow_rerun:
             raise SystemExit(f"Refusing to run: {started_path} already exists.")
-        started_path.rename(started_path.with_name(f"STARTED.{dt.datetime.now():%Y%m%dT%H%M%S}.json"))
+        started_path.rename(started_path.with_name(f"STARTED.{dt.datetime.now():%Y%m%dT%H%M%S%f}.{uuid.uuid4().hex[:8]}.json"))   # unique: no attempt is overwritten
     with open(started_path, "x") as f:
         f.write(json.dumps({"time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice}, indent=2))
 
@@ -117,12 +154,13 @@ def main(argv=None) -> None:
     from intraday import config, dataset, validation
 
     fold = validation.final_fold(config.DATA_YEAR)
-    own = dataset.load_own(stage="final")                    # the only place July is loaded
-    long = dataset.stack(dataset.attach_cross(own))
+    longs = {}                                               # the only place July is loaded; one frame per frozen window configuration
+    for w in sorted({window_of(choice[str(h)]) for h in config.HORIZONS}):
+        longs[w] = dataset.stack(dataset.attach_cross(dataset.load_own(stage="final", window=w)))
     OUT.mkdir(parents=True, exist_ok=True)
     rows, all_slices = [], {}
     for h in config.HORIZONS:
-        r, sl, frames, infos = score_horizon(long, fold, h, choice[str(h)])
+        r, sl, frames, infos = score_horizon(longs[window_of(choice[str(h)])], fold, h, choice[str(h)])
         rows += r
         for key, df in sl.items():
             all_slices.setdefault(key[0] + "_" + key[1], []).append(df)

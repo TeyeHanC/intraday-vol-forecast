@@ -111,3 +111,35 @@ def test_final_scorer_scores_baseline_and_model_on_the_same_rows_even_if_one_pre
     reg = {r["model"]: r for r in rows if r["task"] == "reg"}
     assert reg["baseline"]["n"] == reg["ridge pooled"]["n"]
     assert len(frames["reg_baseline_H15"]) == len(frames["reg_ridge_pooled_H15"]) == reg["ridge pooled"]["n"]    # the saved frames are the compared ones
+
+
+def _full_choice(**over):
+    base = {"model": "xgb", "pipeline": "pooled_ids"}
+    return {str(h): {**base, **over} for h in (5, 15, 30)}
+
+
+def test_an_empty_or_invalid_frozen_choice_is_refused_before_anything_is_reserved(tmp_path):
+    """Review R20: {} for every horizon used to pass the guard and could spend the one-look marker."""
+    p = tmp_path / "final_choice.json"
+    for bad in ({str(h): {} for h in (5, 15, 30)}, _full_choice(model="gbm"), _full_choice(pipeline="stacked"), _full_choice(feature_set="W_tiny"),
+                _full_choice(clf={"model": "xgb"})):
+        p.write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match="not valid"):
+            rf.check_guard(True, False, p, tmp_path / "log.json", tmp_path / "started.json")
+    assert not (tmp_path / "started.json").exists()
+    p.write_text(json.dumps(_full_choice(clf={"model": "logit", "pipeline": "pooled"}, feature_set="W_long")))
+    assert rf.check_guard(True, False, p, tmp_path / "log.json", tmp_path / "started.json")["15"]["feature_set"] == "W_long"
+
+
+def test_a_frozen_window_choice_selects_its_own_data_set():
+    assert rf.window_of({"feature_set": "W_short"}) == "short" and rf.window_of({"feature_set": "W_long"}) == "long"
+    assert rf.window_of({"feature_set": "ALL"}) == "base" and rf.window_of({}) == "base"
+
+
+def test_explicit_reruns_never_overwrite_an_earlier_marker(tmp_path):
+    marker = tmp_path / "STARTED.json"
+    for i in range(4):
+        rf.reserve_attempt(marker, {"attempt": i}, allow_rerun=True)               # same second, same microsecond window
+    archived = sorted(tmp_path.glob("STARTED.*.json"))
+    assert len(archived) == 3 and len({a.name for a in archived}) == 3
+    assert '"attempt": 3' in marker.read_text()
