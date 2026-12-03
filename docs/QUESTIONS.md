@@ -115,7 +115,7 @@ time slot. A team of 5 does not need to send the roster email.
 | I4 | Is there a grading rubric? | Prioritize the work | OPEN, not yet asked |
 | I5 | Should the report state each member's contribution? | The announcement requires a substantial part per member | OPEN, not yet asked |
 | I6 | The 17 files cover different periods (starts 1/4, 1/11, 2/1, COIN 4/14; ends 7/13 to 8/13), so the July test set is 8 to 21 days depending on the asset. Is that intended, and should we use calendar months as in Table 1? | See X1, D2, D16 | OPEN, all 17 files now checked, ready to ask |
-| I7 | Disclose to the instructor that, before the July freeze, the team saw per-asset shares of exactly-zero volatility targets and of retained rows computed over all dates including July and August (no forecasts, no July model scores)? | Review R3; honesty about the holdout | OPEN, the team decides |
+| I7 | Disclose to the instructor that, before the July freeze, the team saw per-asset shares of exactly-zero volatility targets and of retained rows computed over all dates including July and August (no forecasts, no July model scores)? | Review R3; honesty about the holdout | WIP: the team decided on 2026-12-03 to mention it to the instructor; the email text is in `docs/HOLDOUT_STORY.md` section 7 and is not sent yet |
 | I8 | Do quote bars stamped with seconds (for example 09:30:01) belong to their enclosing minute? | Review R6; NIO and TGP | OPEN, ask or state as an assumption |
 
 Draft Ed post for I1 to I5 (choose Question, Public; search Ed for "project" first):

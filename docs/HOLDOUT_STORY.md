@@ -68,16 +68,21 @@
 5. **更大的收获**：三轮复核共让我们作废并重跑了三次验证结果，测试从 90 个增加到 169 个，发现并修掉了包括“训练行的特征用了它之后的训练数据”“解析器先计数后截断”“最终评分可能不在同一批行上”等问题。**AI 写的代码和 AI 写的修复都需要独立复核**，这是最实在的经验。
 6. **对结果的态度**：结果里最大的数字（相对基线的 R²）在开盘附近被夸大，我们在报告里单独拆开给出；调参时 XGBoost 仍有一半选了网格下限，我们照实写出。
 
-## 7. 要不要告诉老师（I7，由小组决定）
+## 7. 告诉老师（I7：小组决定披露，2026-12-03）
 
-建议告知，理由：成本很低、事实清楚（没有任何预测或分数被暴露），而且隐瞒的风险远大于披露。下面是草稿（英文）：
+要点（先把话说准）：**问题已经修好，但“早期暴露”这件事本身不能说成“没有影响”。** 能说的是：(1) 从修复起，开发阶段在代码里读不到 7 月，由测试强制；(2) 模型从未用 7 月拟合，也没有在 7 月上算过任何预测或分数，冻结前如此；(3) 重新只用 7 月之前的数据算画像，诊断结论不变；(4) 但“早期暴露有没有影响当时的两个预处理决定”无法证明，只能披露。邮件里保持这个口径。
 
-> Dear Professor Bienstock, a short note on our holdout protocol for the intraday volatility project. While building our first data profiles we loaded all dates of each file,
-> including July (and, for six assets, early August), and computed per-asset coverage statistics and the share of exactly-zero volatility targets, which we then used when discussing two preprocessing
-> choices (the constant eps in log(RV + eps) and how to treat minutes without a trade). We never fit a model, produced a forecast or computed a score on July. An independent code review pointed out the issue; since then all development
-> work (profiles, features, model selection, tuning) uses only data before July 1, and the numbers behind both choices change by at most 0.001 when recomputed that way. We will report our July result as a single evaluation
-> on data that no model was fit on, together with this disclosure. Please let us know if you would like us to handle it differently.
+英文邮件草稿（已按最终状态更新，由小组成员发送）：
 
-## 8. 报告里对应的位置
-
-`reports/report.md` 第 2 节的 “Holdout note”、第 8 节（最终评估）、第 9 节（决定与局限）；问题矩阵里的 D2、D3、D8、I7。
+> Subject: Note on the July holdout in our intraday volatility project (Project 2)
+>
+> Dear Professor Bienstock,
+>
+> We want to tell you about one issue in our holdout protocol, and what we did about it. While building our first data profiles we loaded all dates of each file, including July (and, for six assets, early August), and computed per-asset coverage statistics, the share of exactly-zero volatility targets and the share of rows kept by a strict window rule. We then cited those numbers when discussing two preprocessing choices (the constant eps in log(RV + eps), and how to treat minutes without a trade). So July was not strictly untouched when those two choices were made.
+>
+> We never fit a model, produced a forecast or computed a score on July before freezing our choices. An independent code review pointed the problem out. Since then every profile, feature, model selection and tuning step uses only bars before July 1 (the data loader discards later rows as soon as their timestamps are parsed, and tests enforce it), and the final July test was run exactly once, after the choices were frozen, with an attempt record that blocks a second run. Recomputed on pre-July data only, the shares of exactly-zero targets move by at most 0.001, and the strict-window retention by up to 3.3 percentage points, so the diagnosis behind both choices does not depend on July; we cannot prove, however, that seeing the July numbers had no influence on those two choices, so we report our July result as a single evaluation of the frozen models after this disclosed exposure. The details are in Section 2 of our report.
+>
+> Please let us know if you would like us to handle this differently.
+>
+> Best regards,
+> Zitian (Teddy) Chen, zc2949 (on behalf of the team)
