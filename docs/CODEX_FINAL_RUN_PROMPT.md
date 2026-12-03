@@ -21,6 +21,7 @@ Repo: `/Volumes/TeyeSSD2/intraday_vol` (branch `main`). Background: `README.md` 
    - `git log -1 --format='%h %s' -- reports/final_choice.json` must show a commit (the frozen choice is committed). `cat reports/final_choice.json` must be exactly the JSON the team froze (the team will paste it below; compare, do not edit).
    - `ls reports/results/final/attempts` must NOT exist or must be empty. If any attempt file exists, STOP and report.
    - `source scripts/env.sh && .venv/bin/python -m pytest -q` must pass (about 170 tests).
+   - `source scripts/env.sh && .venv/bin/python -W ignore scripts/rehearse_final.py` must print `REHEARSAL OK` (about 8 minutes, development data only, July is never loaded). This is the pre-flight for the one-time run; if it fails, STOP and report.
 2. **Run exactly once.**
    `source scripts/env.sh && .venv/bin/python -W ignore scripts/run_final.py --confirm-frozen 2>&1 | tee /tmp/final_run_output.txt`
    It validates the choice, creates an exclusive attempt file under `reports/results/final/attempts/`, loads data up to the end of July, fits on January to June for the three horizons (regression and, if frozen, classification), scores July, and writes `reports/results/final/<attempt id>/`. Expect roughly 15 to 40 minutes and about 2 GB of memory. Do not interrupt it and do not start another process.

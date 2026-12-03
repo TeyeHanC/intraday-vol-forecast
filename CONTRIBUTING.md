@@ -30,6 +30,12 @@ throwaway exploration in notebooks. Anything we report must be moved into `src/`
 
 Chinese version of these steps: [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md).
 
+## Before any large run
+
+A run that takes more than about ten minutes, or that cannot be repeated (the final July test), is started only after a pre-flight by an independent runner (Codex):
+tests pass, a smoke run on one fold and one horizon works, `scripts/rehearse_final.py` works on development data, and the run identity says which saved runs would be reused or
+become stale. The prompt is `docs/CODEX_FIX_AND_RERUN_PROMPT.md` (phase 4 is the pre-flight). Fixing a problem follows the order **locate, update the feature matrix, modify, rerun**.
+
 ## Rules from the project description (non-negotiable)
 
 - No random row-level splits. Time-ordered folds with a gap of at least H only.
