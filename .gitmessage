@@ -1,0 +1,5 @@
+[F00] type: short summary
+
+# F-id from docs/FEATURE_MATRIX.md section A (add a row first if there is none).
+# type: feat | fix | test | docs | chore
+# One topic per commit. Mention decisions (D*), data checks (X*) or questions (I*) you touched.

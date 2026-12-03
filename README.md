@@ -21,6 +21,8 @@ Ridge/Lasso, XGBoost, each trained per asset, pooled, and pooled with asset
 identifiers and normalized features. Validation is walk-forward in time with a
 gap of at least `H` minutes, plus a leave-one-asset-out experiment.
 
+**Working as a team:** read [CONTRIBUTING.md](CONTRIBUTING.md). Every task starts from a row (F-id) of the feature matrix; branches, commits and PRs carry that id.
+
 ## Layout
 
 ```
