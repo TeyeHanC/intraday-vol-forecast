@@ -55,6 +55,26 @@ example `data/raw/TSLA.csv`).
 .venv/bin/python -m pytest
 ```
 
+## Reproduce the results
+
+```bash
+bash scripts/run_all.sh        # tests, data profile, data set, validation runs, sweeps, tables and figures
+```
+
+Step by step (each is resumable or fast):
+
+| Step | Command | Output |
+|---|---|---|
+| data profile | `python scripts/profile_data.py` | `docs/DATA_PROFILE.md` |
+| data set | `python scripts/build_dataset.py` | `data/processed/`, `docs/DATASET_PROFILE.md` |
+| validation runs | `python scripts/run_experiments.py` | `reports/results/` (one file per run) |
+| sensitivity sweeps | `python scripts/run_sweeps.py` | `reports/results/sweeps_*.csv` |
+| tables and figures | `python scripts/make_tables.py` | `reports/results/tables/`, `summary.md`, `reports/figures/` |
+| final July test, once | `python scripts/run_final.py --confirm-frozen` | `reports/results/final/` |
+
+The final test needs `reports/final_choice.json` (chosen model and pipeline per horizon) and refuses a second run.
+The report is `reports/report.md`.
+
 ## Workflow rules
 
 - No row-level random splits anywhere. Only time-ordered folds with a gap.
