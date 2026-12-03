@@ -39,13 +39,13 @@ write the final choice and the reason in the Answer column.
 | ID | Decision | Options | Default now | Why it matters | Owner | Status | Answer / reason |
 |----|----------|---------|-------------|----------------|-------|--------|-----------------|
 | D1 | Top-decile threshold for the classification label | per asset vs pooled; always computed on the training part of each fold | per asset, train fold only | A threshold using test data leaks the future | | OPEN | |
-| D2 | What counts as the final "July" test set | use all July data that exists; per-asset end dates differ | all available July rows, report n per asset | July looks partial in the files checked so far (see X1) | | OPEN | |
+| D2 | What counts as the final "July" test set | use all July data that exists; per-asset end dates differ | all available July rows, report n per asset | The files end on 7/13 for 4 assets (AMZN, NET, TSLA, USX) and on 7/15 or later for the rest, so July is 8 to 21 trading days (X1) | | OPEN | |
 | D3 | Constant eps in log(RV + eps) | 1e-8, smaller than the smallest positive RV, or drop RV = 0 rows | `1e-8` in `config.EPS` | RV is exactly 0 when the price does not move; eps changes the lower tail a lot | | OPEN | |
 | D4 | Gap between train end and validation start | H for each H, or 30 min for all | 30 minutes for all (`config.GAP_MINUTES`) | Required to be at least H; one gap for all keeps folds identical across H | | OPEN | |
 | D5 | Definition of "asset-specific normalized features" for pipeline 3 | z-score with train-fold mean and std per asset; divide by asset's train-fold median; time-of-day normalization | z-score per asset with train-fold statistics | Must be fit on train only | | OPEN | |
 | D6 | Definition of "market-volatility regime" for slicing results | terciles or quartiles of the cross-asset mean RV; thresholds from training data | terciles of cross-asset mean RV | Needed for RQ4 | | OPEN | |
 | D7 | Rolling window sizes | {5,15,30,60} minutes and longer ones | decide in E6, validation folds only | Must be justified in the report | | OPEN | |
-| D8 | Minutes with no trade (missing bars) | leave gaps and drop affected samples; forward-fill the close with zero volume | leave gaps, drop samples whose feature or target window touches a gap | Forward-filling creates fake zero returns and lowers RV | | OPEN | |
+| D8 | Minutes with no trade (missing bars) | leave gaps and drop affected samples; carry the last trade price forward inside the day (return 0, volume 0) | **carry forward** (`config.FILL_GAPS = True`); keep `trade_missing` as a flag and use "leave gaps" as a sensitivity check | A missing bar means no trade happened, so the price did not change. Dropping gaps keeps only 0% of TGP, 0.8% of USX, 21% of ASML, 30% of ABR and 32% of UBS samples (H=30), versus 92% for all with the fill (DATA_PROFILE.md) | | WIP | Changed on 2026-12-02 after profiling all 17 files. Team to confirm. |
 | D9 | Price used for returns | trade close vs bid-ask midpoint | trade close | The description defines returns from the trade price P_t | | OPEN | |
 | D10 | Timestamp convention for a bar | label is the start of the minute vs the end | assume start of the minute; verify with the first bar at 09:30 | Decides which bar is the last one before 16:00 and when the target window ends | | OPEN | |
 | D11 | Hyperparameter tuning scheme | tune on the four walk-forward folds; nested inner time split | the four folds; final July set untouched until all choices are frozen | Description: tuning only on training portions; test untouched | | OPEN | |
@@ -53,6 +53,8 @@ write the final choice and the reason in the Answer column.
 | D13 | Days with early close (half days) and windows crossing the close | drop any sample whose target window crosses the last bar of the day | drop | Required by data-preparation step 7 | | OPEN | |
 | D14 | Metric for model selection inside folds | MAE on log vol, RMSE, QLIKE | RMSE on log vol | Needs one primary metric so tuning is not ambiguous | | OPEN | |
 | D15 | QLIKE on which scale | QLIKE uses variance (RV²) not log RV; define exactly | variance scale, state formula in report | Easy to compute on the wrong scale | | OPEN | |
+| D16 | Assets cover different periods, so the folds have uneven or empty training sets | per-asset folds on calendar months as in Table 1, skip an asset in a fold where it has no train data; or restrict to the common window from 2/1 | calendar-month folds as in Table 1; an asset with no training data in a fold is skipped for that fold. COIN has no data before 4/14, so it has no fold 1, no fold 2 training and is only a late member of the pooled set | Files are three batches: starts 1/4, 1/11, 2/1 (COIN 4/14); ends 7/13 to 8/13. The "July" test set is 8 to 21 trading days depending on the asset | | OPEN | |
+| D17 | Illiquid assets (TGP 61% and USX 45% of RTH minutes have no trade; ASML 13%, ABR 6%, UBS 6%) | keep all 17 and report by asset; or exclude TGP and USX from pooled training and report them separately | keep all 17, report per asset, and run one pooled sensitivity check without TGP and USX | Their RV is mostly zero returns, which can distort pooled models and averages | | OPEN | |
 
 ---
 
@@ -83,17 +85,17 @@ Checked means we actually looked at the file, not that the description says so.
 
 | ID | Check | Finding so far | Status |
 |----|-------|----------------|--------|
-| X1 | Date range per asset | TSLA: trade 1/4/21 to 7/13/21. NIO: trade 2021-01-11 to 2021-07-23. So the data is Jan to July 2021 and July is partial; end dates differ by asset. Other 15 assets not checked yet | WIP |
-| X2 | Timestamp format | TSLA uses `1/4/21 9:30`; NIO uses `2021-01-11 09:30:00`. The parser must accept both | WIP |
-| X3 | Time zone | Bid/ask blocks start at about 03:59–04:00 and the trade block starts at 09:30, consistent with US Eastern, but the files do not say so. Verify across all assets | OPEN |
+| X1 | Date range per asset | All 17 checked (DATA_PROFILE.md). Three batches start on 1/4 (AMZN, NET, NVDA, TSLA, USX), 1/11 (BA, GS, NIO, NKE, UAL, ZNGA) and 2/1 (ABR, ASML, NFLX, TGP, UBS); COIN starts 4/14 13:25 (its listing day). Last trade date runs from 7/13 to 8/13. July test set is 8 to 21 days per asset. The last day of some files is cut before 16:00 (TSLA 7/13 ends 15:49) | DONE (raises D16, I6) |
+| X2 | Timestamp format | TSLA uses `1/4/21 9:30`; NIO uses `2021-01-11 09:30:00`. The parser accepts both; all 17 files parse with no unparsed rows | DONE |
+| X3 | Time zone | Consistent with US Eastern: trade blocks start at 09:30 for 15 of 17 assets (NFLX 09:31, COIN 13:25 on its listing day), bid/ask start near 04:00. The files do not say it, so keep as an assumption | DONE (assumption) |
 | X4 | File layout | Rows 1–4 are headers (`BarTp,Trade`, blank, asset name, column names). Trade block is columns 0–7, bid block 9–16, ask block 18–25, each with Dates, Open, Close, High, Low, Value, Volume, Number Ticks. NIO's header row says `Unnamed: n`, so do not rely on header names | WIP |
 | X5 | Row counts | TSLA: trade 51,625, bid 121,213, ask 120,955 rows. Matches the description (about 51,625 and 121,000) | DONE for TSLA |
-| X6 | Bid and ask extended hours | Bid/ask run to 16:01+ and, for NIO, until 19:59. Restrict to 09:30–16:00 | OPEN |
-| X7 | Bid > ask violations | Not checked. The first TSLA bid row looks odd (open 450, close 709), so thin pre-market quotes may be noisy | OPEN |
-| X8 | Duplicate timestamps | Not checked | OPEN |
-| X9 | Missing minutes within RTH | Not checked | OPEN |
+| X6 | Bid and ask extended hours | Bid/ask run to 16:01+ and, for NIO, until 19:59; trade blocks also have a few bars after 16:00. The grid keeps 09:30–15:59 only | DONE |
+| X7 | Bid > ask violations | Bid close above ask close in 0.0000 of RTH minutes for 16 assets and 0.004% for NIO. Not systematic. Pre-market quotes look noisy (first TSLA bid row: open 450, close 709) but they are outside RTH | DONE |
+| X8 | Duplicate timestamps | None in any block of any asset | DONE |
+| X9 | Missing minutes within RTH | Very uneven. Under 1% for 12 assets; ABR 6%, UBS 6%, ASML 13%, USX 45%, TGP 61%. Also 0 to 48% of RTH minutes have no bid or ask (TGP 48%, USX 31%). See D8 and D17 | DONE (raises D8, D17) |
 | X10 | Meaning of Value for bid and ask blocks | Not clear (price times size?). Only matters if we use it as a feature | OPEN |
-| X11 | Zero-volume or zero-tick trade bars | Not checked | OPEN |
+| X11 | Zero-volume trade bars | None in any asset (a bar exists only if there was a trade) | DONE |
 
 ---
 
@@ -109,7 +111,7 @@ time slot. A team of 5 does not need to send the roster email.
 | I3 | Review format: slides needed? Does each member present a part? | 30-minute review per project | OPEN, not yet asked |
 | I4 | Is there a grading rubric? | Prioritize the work | OPEN, not yet asked |
 | I5 | Should the report state each member's contribution? | The announcement requires a substantial part per member | OPEN, not yet asked |
-| I6 | The July test set looks partial in the files we checked. Is that intended, or is a longer file available? | See X1 and D2 | OPEN, ask after all 17 files are checked |
+| I6 | The 17 files cover different periods (starts 1/4, 1/11, 2/1, COIN 4/14; ends 7/13 to 8/13), so the July test set is 8 to 21 days depending on the asset. Is that intended, and should we use calendar months as in Table 1? | See X1, D2, D16 | OPEN, all 17 files now checked, ready to ask |
 
 Draft Ed post for I1 to I5 (choose Question, Public; search Ed for "project" first):
 

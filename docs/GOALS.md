@@ -19,8 +19,8 @@ Last updated: 2026-12-02.
 | # | Milestone | Target date | Owner | Status |
 |---|-----------|-------------|-------|--------|
 | M0 | Repo, config, environment, question matrix | 12/2 | | DONE |
-| M1 | Parse all 17 CSVs, merge trade/bid/ask, restrict to regular trading hours, data profile | 12/3 | | OPEN |
-| M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | OPEN |
+| M1 | Parse all 17 CSVs, merge trade/bid/ask, restrict to regular trading hours, data profile | 12/3 | | DONE 12/2 |
+| M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | DONE 12/2 |
 | M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | | OPEN |
 | M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | | OPEN |
 | M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | | OPEN |
@@ -35,15 +35,15 @@ changes here as modules land.
 
 | Section | Requirement | Code location | Status |
 |---------|-------------|---------------|--------|
-| 3 | Parse trade, bid, ask blocks independently | `src/intraday/io.py` | OPEN |
-| 3 | Attach asset id, common time zone | `io.py` | OPEN |
-| 3 | Merge by asset and timestamp (not by row) | `io.py` | OPEN |
-| 3 | Remove duplicates, diagnose missing minutes | `io.py`, `scripts/profile_data.py` | OPEN |
-| 3 | Check bid does not systematically exceed ask | `scripts/profile_data.py` | OPEN |
-| 3 | Features use information at or before t | `features.py`, `tests/test_leakage.py` | OPEN |
-| 3 | Drop targets crossing close or non-trading gaps | `targets.py` | OPEN |
-| 2 | Target log(RV + eps) for H = 5, 15, 30 | `targets.py` | OPEN |
-| 2 | Top-decile label (secondary task) | `targets.py` | OPEN |
+| 3 | Parse trade, bid, ask blocks independently | `src/intraday/io.py` | DONE |
+| 3 | Attach asset id, common time zone | `io.py` | DONE |
+| 3 | Merge by asset and timestamp (not by row) | `io.py` | DONE |
+| 3 | Remove duplicates, diagnose missing minutes | `io.py`, `scripts/profile_data.py`, `docs/DATA_PROFILE.md` | DONE |
+| 3 | Check bid does not systematically exceed ask | `scripts/profile_data.py` | DONE |
+| 3 | Features use information at or before t | `features.py`, `tests/test_validation.py` | WIP (target and fold leakage tests done; feature tests pending) |
+| 3 | Drop targets crossing close or non-trading gaps | `targets.py` | DONE |
+| 2 | Target log(RV + eps) for H = 5, 15, 30 | `targets.py` | DONE |
+| 2 | Top-decile label (secondary task) | `targets.py` (threshold fit on train only) | DONE |
 | 4.1 | Past log returns and RV over 1, 5, 15, 30 min | `features.py` | OPEN |
 | 4.1 | Rolling high-low range, distance from highs and lows, vol ratios | `features.py` | OPEN |
 | 4.2 | Volume, value, ticks; rolling totals and averages; acceleration; time-of-day standardized volume | `features.py` | OPEN |
@@ -56,10 +56,10 @@ changes here as modules land.
 | 5 | Pipeline: separate model per asset | `pipelines.py` | OPEN |
 | 5 | Pipeline: single pooled model | `pipelines.py` | OPEN |
 | 5 | Pipeline: pooled with asset ids and normalized features | `pipelines.py` | OPEN |
-| 6 | Walk-forward folds (Table 1) with gap at least H | `validation.py` | OPEN |
+| 6 | Walk-forward folds (Table 1) with gap at least H | `validation.py` | DONE |
 | 6 | Scaling, selection, tuning inside training part only | `validation.py`, `pipelines.py` | OPEN |
 | 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | OPEN |
-| 6 | Leave-one-asset-out | `pipelines.py` | OPEN |
+| 6 | Leave-one-asset-out | `validation.py` (generator), `pipelines.py` (runs) | WIP (generator done, model runs pending) |
 | 7 | MAE, RMSE on log vol, OOS R² vs baseline | `evaluation.py` | OPEN |
 | 7 | QLIKE, rank correlation | `evaluation.py` | OPEN |
 | 7 | PR-AUC, recall in top decile, calibration | `evaluation.py` | OPEN |
@@ -84,3 +84,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 | Date | Change |
 |------|--------|
 | 2026-12-02 | Created. Goals set from the project description and the instructor's announcement (reviews 12/8–12/11, report and code uploaded before the review). |
+| 2026-12-02 | M1 and M2 done. Profiling all 17 files changed the plan: (1) the files cover different periods (COIN only from 4/14, July test set is 8 to 21 days), see QUESTIONS D16 and I6; (2) illiquid assets TGP and USX would lose almost every sample if gaps were dropped, so the default for missing minutes is now carry-forward (D8); (3) TGP and USX need a sensitivity check (D17). Next: M3 features. |

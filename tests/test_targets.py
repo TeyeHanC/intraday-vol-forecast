@@ -70,6 +70,30 @@ def test_missing_minute_makes_window_nan_not_filled():
     assert pd.notna(rv.iloc[7])          # window of returns 8..10 is complete
 
 
+def test_build_targets_fill_gaps_option():
+    idx = _day("2021-01-04", 30)
+    price = pd.Series(100 + np.sin(np.arange(30)), index=idx)
+    price.iloc[10] = np.nan                     # a minute with no trade
+    grid = pd.DataFrame({"t_close": price})
+    filled = targets.build_targets(grid, horizons=(5,), fill_gaps=True)
+    dropped = targets.build_targets(grid, horizons=(5,), fill_gaps=False)
+    # the return into the gap minute is 0 when filled (no trade -> price unchanged)
+    assert filled["ret_1"].iloc[10] == 0.0
+    # windows touching the gap are NaN without filling, valid with filling
+    assert dropped["y_5"].iloc[5:10].isna().all()
+    assert filled["y_5"].iloc[5:10].notna().all()
+    assert filled["y_5"].notna().sum() > dropped["y_5"].notna().sum()
+
+
+def test_fill_does_not_cross_days_or_use_the_future():
+    idx = _day("2021-01-04", 4).append(_day("2021-01-05", 4))
+    price = pd.Series([100.0, np.nan, np.nan, 103.0, np.nan, 105.0, np.nan, 107.0], index=idx)
+    filled = targets.fill_price_within_day(price)
+    assert filled.iloc[1] == 100.0 and filled.iloc[2] == 100.0   # carried from the past
+    assert np.isnan(filled.iloc[4])                              # day 2 starts with no price: no carry over
+    assert filled.iloc[6] == 105.0
+
+
 def test_target_is_log_rv_plus_eps():
     rv = pd.Series([0.0, 0.01])
     y = targets.log_rv(rv, eps=1e-8)

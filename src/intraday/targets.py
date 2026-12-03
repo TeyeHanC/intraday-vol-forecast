@@ -63,19 +63,39 @@ def high_vol_label(rv: pd.Series, threshold: float) -> pd.Series:
     return out
 
 
+def fill_price_within_day(price: pd.Series) -> pd.Series:
+    """Carry the last trade price forward inside each day (decision D8).
+
+    A minute with no trade bar means no trade happened, so the last price still
+    stands and the one-minute return is 0. Uses past prices only. The fill never
+    crosses a day boundary, so the first bars of a day before the first trade stay NaN.
+    """
+    day = pd.Series(_day_key(price.index), index=price.index)
+    return price.groupby(day).ffill()
+
+
 def build_targets(
     grid: pd.DataFrame,
     horizons=config.HORIZONS,
     price_col: str = "t_close",
     eps: float = config.EPS,
+    fill_gaps: bool = config.FILL_GAPS,
 ) -> pd.DataFrame:
     """Targets for one asset on the RTH minute grid.
 
     Columns: ret_1 (r_t, a feature input too), then for each H: rv_H and y_H.
     The top-decile label is NOT built here because its threshold must be fit on
     the training part of each fold.
+
+    ``fill_gaps=True`` (default) forward-fills missing trade minutes within the day.
+    ``fill_gaps=False`` leaves gaps, which makes every window touching a gap NaN;
+    on sparse assets such as TGP and USX that removes almost all samples
+    (docs/QUESTIONS.md D8), so use it only as a sensitivity check.
     """
-    r = log_returns(grid[price_col])
+    price = grid[price_col]
+    if fill_gaps:
+        price = fill_price_within_day(price)
+    r = log_returns(price)
     out = pd.DataFrame({"ret_1": r}, index=grid.index)
     for h in horizons:
         rv = future_rv(r, h)

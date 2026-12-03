@@ -30,6 +30,11 @@ TIMEZONE = "America/New_York"
 # Q-D3: small constant inside log(RV + eps). Open; revisit after looking at RV.
 EPS = 1e-8
 
+# Q-D8: carry the last trade price forward inside a day when a minute has no trade bar.
+# Leaving gaps would remove about 79% of the samples for ASML, 99% for USX and 100% for
+# TGP (docs/DATA_PROFILE.md), because those names often have no trade in a minute.
+FILL_GAPS = True
+
 # Q-D4: gap (minutes) between end of train and start of validation.
 # The project requires a gap of at least H; using the largest horizon is the
 # safe default for every H.
