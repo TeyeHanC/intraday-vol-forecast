@@ -101,7 +101,65 @@ The top-decile label is 1 when RV is at or above the 90th percentile of that ass
 
 ## 7. Validation results
 
-To be filled from `reports/results/summary.md` once the validation runs made by the fixed code finish: common-row comparison of models and pipelines (E1), the quote and cross-asset ablation (E2), the window-size experiment (E6), the top-decile classification (E5) and leave-one-asset-out, and errors by asset, horizon, time of day and regime, always with row counts. Sensitivity tables: rows with a full H-minute baseline window, strict target windows (no no-trade minute), and without TGP and USX.
+All numbers below are from the 222 validation runs of `scripts/run_experiments.py` (four walk-forward folds, January to June 2021, horizons 5, 15 and 30 minutes), made with the final code
+(`reports/results/summary.md` and the tables in `reports/results/tables/` hold every number; the figures are in `reports/figures/`). Models are always compared on the same rows. "R2" is the
+out-of-sample R2 relative to the historical-volatility baseline (0 = no better than the baseline). There is no uncertainty quantification (no bootstrap or fold-level interval), so small differences
+should not be read as rankings.
+
+**Three cautions that apply to every table.**
+
+1. *The baseline is weak exactly where the gains are largest.* At the open the baseline sees only the minutes since 09:30 (rescaled, decision D18). In the 09:30 half hour its RMSE is 1.37 at both H = 15 and H = 30, against
+   0.45 and 0.25 for XGBoost; in the rest of the day the baseline is 0.82 and 0.37 against 0.60 and 0.29. Restricted to rows where the baseline sees a full H-minute window (`e1_summary_fullwindow.csv`), the best R2 is 0.45 at H = 15 and 0.38 at H = 30,
+   not 0.54 and 0.70. Read the headline R2 as "gain over a baseline that is handicapped at the open".
+2. *H = 5 is dominated by two illiquid names.* TGP and USX have a realized volatility of exactly zero (target = log eps = -18.4) in 21% and 11% of H = 5 rows. Without them (`e1_summary_excl_illiquid.csv`) the baseline RMSE falls from 2.32 to 0.88 and the best model's
+   from 1.68 to 0.64; R2 stays about 0.46. Absolute H = 5 errors and QLIKE are therefore not comparable with H = 15 and 30.
+3. *The market-volatility regime is mostly the time of day.* In fold 4, 54% of the "turbulent" rows are in the first 30 minutes of the day and none of the "calm" or "middle" rows are, so the high R2 of XGBoost in the turbulent regime (0.76 at H = 15 and 0.92 at H = 30, against 0.47 and 0.36 in the calm regime; `fig4_by_regime.png`)
+   mostly repeats caution 1 and does not show that the models are better in turbulent markets.
+
+### 7.1 Do boosted trees beat the baseline and the linear models? (RQ1, `fig1_r2_models_pipelines.png`)
+
+Every model beats the historical-volatility baseline clearly, at every horizon and in every pipeline: R2 0.45 to 0.48 at H = 5, 0.50 to 0.54 at H = 15 and 0.60 to 0.70 at H = 30 (RMSE of log volatility 0.59 against 0.87 at H = 15, 0.29 against 0.53 at H = 30).
+
+XGBoost versus the best linear model is not a material difference at H = 5 and H = 15: the best R2 is 0.476 (XGBoost, pooled with ids) against 0.475 (Lasso, per asset) at H = 5, and 0.538 against 0.537 (Lasso) and 0.536 (Ridge) at H = 15. At H = 30 it is 0.702 against 0.693 (Ridge, pooled with ids), about
+one point. By fold, XGBoost with ids is the best of the six models compared in folds 1 and 3 and not in folds 2 and 4 at both H = 15 and H = 30, and the fold-to-fold spread (R2 0.51 to 0.58 at H = 15) is larger than the gap between models. The one clear difference is the pooled pipeline without asset information:
+Ridge and Lasso lose a lot there (R2 0.503 against about 0.535 with ids at H = 15; 0.604 against about 0.69 at H = 30, and a QLIKE about ten times worse), whereas XGBoost does not (0.531 and 0.696), presumably because trees can recover an asset's level from the other predictors.
+(Fit time, mean per run: Ridge 13 to 20 s, Lasso 39 to 104 s, XGBoost 48 to 84 s; `fits_summary.csv`.)
+
+### 7.2 Do quote variables add to trade data? (RQ2, `fig5_ablation.png`)
+
+A little, mostly at the longer horizons, and the cross-asset predictors add a little more. With pooled models with ids, going from trade-only to trade + quotes to everything gives R2 0.466, 0.467, 0.469 (Lasso) and 0.474, 0.475, 0.476 (XGBoost) at H = 5; 0.513, 0.523, 0.530 and 0.525, 0.531, 0.533 at H = 15; and
+0.638, 0.662, 0.681 and 0.662, 0.683, 0.690 at H = 30. So quotes add 0.001 to 0.024 and the cross-asset group a further 0.001 to 0.019, almost nothing at H = 5. The direction is the same for both models and all horizons beyond 5 minutes; with no interval estimate we do not claim more than "small and consistent".
+
+### 7.3 Pooled, per-asset and unseen assets (RQ3, `fig1`, `fig7_leave_one_asset_out.png`)
+
+Pooled with ids and per-asset training are almost the same for Ridge and Lasso at H = 15 and 30 (R2 within 0.004); at H = 5 per-asset Ridge is lower (0.447 against 0.469) and per-asset Lasso higher (0.475 against 0.469); XGBoost is better pooled than per asset (0.702 against 0.678 at H = 30, 0.538 against 0.528 at H = 15). Pooling without ids is the weak option for linear models (7.1).
+Leave-one-asset-out (H = 15, fold 4 only, mean over the 17 assets of the per-asset R2, `loao.csv`): XGBoost transfers reasonably (unseen asset 0.368, against 0.410 pooled and 0.430 pooled with ids, where the asset was in training); Lasso transfers badly (0.239 against 0.316 and 0.413), with NKE (-0.47) and UBS (-0.13) worse than the baseline.
+This is one fold and one horizon.
+
+### 7.4 By asset, horizon, time of day and regime (RQ4, `fig2`, `fig3`, `fig4`)
+
+No asset has a negative R2 for XGBoost with ids. At H = 15 the R2 runs from 0.32 (COIN) to 0.59 (USX) with a median of 0.38; at H = 30 from 0.27 (COIN) to 0.83 (USX), median 0.48; at H = 5 from 0.34 to 0.49. The sparse names (USX, TGP, UBS) have the largest gains, probably because their baseline is poor (not tested).
+By time of day (`fig2_error_by_time_of_day.png`) the models' errors are flat for H = 30 and peak around 13:00 for H = 15 and 5, while the baseline's error is much larger in the first half hour (caution 1). For the regime see caution 3. Longer horizons are easier in log terms: RMSE 1.68, 0.59 and 0.29 at H = 5, 15 and 30 for the best model.
+
+### 7.5 Top-decile classification (RQ5, `fig6_classification.png`)
+
+The label is "realized volatility at or above the 90th percentile of the asset's training-period distribution". Because that cut-off is fixed from the past, the share of positive rows in validation is 6.9%, 6.5% and 6.3% (H = 5, 15, 30), not 10%, and varies by month. PR-AUC for the baseline rule is 0.30, 0.38, 0.37, for logistic regression 0.57, 0.68, 0.71 and for XGBoost
+0.57, 0.69, 0.72; ROC-AUC 0.80 to 0.86 for the baseline and 0.92 to 0.95 for both models. Flagging the top 10% of rows by score finds 67% (H = 5), 78% (H = 15) and 81% (H = 30) of the true high-volatility rows with XGBoost, at a precision of 0.46 to 0.51. Probabilities are well calibrated (expected calibration error 0.005 to 0.008; Brier 0.042, 0.033, 0.030).
+In the first 30 minutes the positive share is 37% (H = 15) and the 10% flag budget finds only 25% of them, so the opening is where the classifier is least useful. The weakest asset is TGP (PR-AUC 0.33 at H = 15), the strongest NIO (0.82).
+
+### 7.6 Window sizes (RQ6, `fig10_window_sizes.png`)
+
+For H = 15 with pooled models with ids, the short, base and long rolling-window sets give R2 0.523, 0.530, 0.532 (Lasso) and 0.532, 0.533, 0.536 (XGBoost). Longer windows help very slightly; the effect is smaller than the fold-to-fold spread. The experiment varies a bundle of windows and the number of predictors together (73, 97 and 114 columns), so it does not isolate a single window length.
+
+### 7.7 Regularization and tuning (RQ7)
+
+Tuned settings (E1, 222 fits per model family; `fits.csv`): Lasso alpha has a median of about 1e-3 (6% of fits at the smallest value of the grid, 1e-6); Ridge alpha a median of about 1e3 (5% at the smallest, 3% at the largest value); Lasso keeps 43 of the predictors per asset on average and 84 to 97 in pooled models. XGBoost chose depth 2 in 52% of fits (depth 3: 25%, 5: 17%, 7: 7%) and the
+minimum child weight is spread evenly over 20, 100 and 400; the median number of trees is 116. **Depth 2 is the lowest depth we offered, so the grid is still too narrow at the shallow end** (a depth-1 setting was not tried), and at least one fit reached 799 of the 800 trees allowed. The sensitivity sweeps (`fig8`, `fig9`) are described in 7.8.
+The Lasso coefficients of the pooled models with ids (`lasso_features.csv`) show short-window volume and range, and minutes since open, as the largest at H = 5, and asset indicators (USX, NIO, UBS) and time-of-day terms at H = 15 and 30.
+
+### 7.8 Sensitivity sweeps
+
+SWEEPS_PLACEHOLDER
 
 ## 8. Final evaluation (July)
 

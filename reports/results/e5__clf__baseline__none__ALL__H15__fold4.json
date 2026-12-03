@@ -1,0 +1,1 @@
+{"spec": {"exp": "e5", "task": "clf", "model": "baseline", "pipeline": "none", "feature_set": "ALL", "horizon": 15, "fold": "fold4"}, "version": "7501868d47", "payload_sha256": "a3e4bef2a522ae0bfe86a6a5b5bf6c8451b8a9b8c45842c223f464e73d68805a", "seconds": 0.2, "n_rows": 137631, "fits": [{"kind": "baseline"}]}

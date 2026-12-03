@@ -16,3 +16,7 @@ data/processed/*
 reports/*.pdf
 reports/results/predictions/
 *.parquet
+
+# logs and temporary files of long jobs
+reports/results/*_log.txt
+reports/results/*.tmp

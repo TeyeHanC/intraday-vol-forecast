@@ -124,6 +124,12 @@ def style():
     })
 
 
+def top_legend(fig, ax, ncol=3):
+    """One legend above the panels, so it can never cover data (the data panels keep their full area)."""
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper right", ncol=ncol, bbox_to_anchor=(0.99, 1.0))
+
+
 def save(fig, name):
     FIGS.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIGS / name, dpi=160, bbox_inches="tight")
@@ -257,9 +263,9 @@ def fig_tod(sl):
         if "labels" in dir():
             ax.set_xticks(range(0, len(labels), 2), labels[::2], rotation=45)
     axes[0].set_ylabel("RMSE of log volatility")
-    axes[0].legend(loc="upper right")
     fig.suptitle("Error through the trading day (30-minute buckets, start time)", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout()
+    top_legend(fig, axes[0])
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig2_error_by_time_of_day.png")
 
 
@@ -315,9 +321,9 @@ def fig_regime(sl):
         ax.axhline(0, color=INK2, linewidth=1.0)
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("out-of-sample R² vs historical vol.")
-    axes[0].legend(loc="lower left")
     fig.suptitle("By market-volatility regime (terciles of the cross-asset mean past volatility; pooled + ids)", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout()
+    top_legend(fig, axes[0])
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig4_by_regime.png")
 
 
@@ -348,9 +354,9 @@ def ablation(all_runs):
         ax.axhline(0, color=INK2, linewidth=1.0)
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("out-of-sample R² vs historical vol.")
-    axes[0].legend(loc="lower right")
     fig.suptitle("Do quote and cross-asset predictors add to trade data? (pooled + ids)", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout()
+    top_legend(fig, axes[0], ncol=2)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig5_ablation.png")
     return t
 
@@ -380,8 +386,13 @@ def windows(all_runs):
     ax.set_ylabel("out-of-sample R² vs historical vol.")
     ax.set_title("Rolling-window sizes, H = 15 min (pooled + ids)", loc="left", fontsize=9)
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="lower right")
-    fig.tight_layout()
+    for j, m in enumerate(["lasso", "xgb"]):                           # the bars are almost equal, so print the values
+        x = t[t.model == m].set_index("windows").reindex(["short", "base", "long"])
+        for i, v in enumerate(x["r2_oos"]):
+            ax.text(i + (j - 0.5) * (w + 0.02), v + 0.006, f"{v:.3f}", ha="center", va="bottom", fontsize=7.5, color=INK2)
+    ax.set_ylim(0, 0.62)
+    top_legend(fig, ax, ncol=2)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig10_window_sizes.png")
     return t
 
@@ -481,8 +492,8 @@ def loao(all_runs):
         ax.axvline(0, color=INK2, linewidth=1.0)
         ax.set_title(f"{LABEL[model]}, H = 15 min, June", loc="left")
         ax.set_xlabel("out-of-sample R² vs historical vol.")
-        ax.legend(loc="lower right")
-    fig.tight_layout()
+    top_legend(fig, axes[0], ncol=2)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     save(fig, "fig7_leave_one_asset_out.png")
     return t
 

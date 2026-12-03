@@ -1,0 +1,1 @@
+{"spec": {"exp": "e1", "task": "reg", "model": "baseline", "pipeline": "none", "feature_set": "ALL", "horizon": 30, "fold": "fold2"}, "version": "7501868d47", "payload_sha256": "ea9087422516230924796c238c36893bd057eba263634a98274fc98bae8be7d4", "seconds": 0.1, "n_rows": 125055, "fits": [{"kind": "baseline"}]}
