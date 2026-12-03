@@ -78,3 +78,21 @@ def test_a_nonfinite_prediction_is_removed_from_every_model_of_the_group():
 def test_markdown_table_has_header_and_rows():
     out = mt.md(pd.DataFrame({"a": [1, 2], "b": [0.12345, 2.0]}))
     assert out.splitlines()[0] == "| a | b |" and "0.123" in out
+
+
+def test_reset_outputs_removes_the_old_summary_tables_and_stamp(tmp_path, monkeypatch):
+    """Review R30: a stale summary.md used to stay readable beside a current version stamp after a failed or partial rebuild."""
+    results = tmp_path / "results"
+    (results / "tables").mkdir(parents=True)
+    figs = tmp_path / "figures"
+    figs.mkdir()
+    for f in (results / "summary.md", results / "tables" / "e1_summary.csv", results / "tables" / "VERSION.txt", figs / "fig1.png"):
+        f.write_text("old generation")
+    (results / "tables" / "keep.txt").write_text("not a generated table")
+    monkeypatch.setattr(mt, "TABLES", results / "tables")
+    monkeypatch.setattr(mt, "FIGS", figs)
+    monkeypatch.setattr(runs, "RESULTS_DIR", results)
+    mt.reset_outputs()
+    assert not (results / "summary.md").exists() and not (results / "tables" / "VERSION.txt").exists()
+    assert not (results / "tables" / "e1_summary.csv").exists() and not (figs / "fig1.png").exists()
+    assert (results / "tables" / "keep.txt").exists()

@@ -522,7 +522,7 @@ def fits_tables():
 
 def fig_sweeps():
     stamp = runs.RESULTS_DIR / "sweeps_VERSION.txt"
-    if not stamp.exists() or stamp.read_text().strip() != f"run_version {version.run_version()}":
+    if not stamp.exists() or stamp.read_text().strip() != f"sweep_version {version.sweep_version()}":
         print("skipping sweep figures: the sweep files were not made by the current code (run scripts/run_sweeps.py)")
         return
     lin, xg = runs.RESULTS_DIR / "sweeps_linear.csv", runs.RESULTS_DIR / "sweeps_xgb.csv"
@@ -564,13 +564,12 @@ def fig_sweeps():
 # ---------------------------------------------------------------------------
 
 def reset_outputs() -> None:
-    """Remove tables and figures of an earlier generation so a group skipped now cannot leave an old file that looks current,
-    and stamp the new generation with the run version (review R18)."""
+    """Remove every generated table, figure and the summary of an earlier generation, and the version stamp. The stamp is written
+    last, after all outputs exist, so a partial or failed rebuild can never sit beside a current stamp (review R18, R30)."""
     TABLES.mkdir(parents=True, exist_ok=True)
     FIGS.mkdir(parents=True, exist_ok=True)
-    for f in list(TABLES.glob("*.csv")) + list(FIGS.glob("fig*.png")):
-        f.unlink()
-    (TABLES / "VERSION.txt").write_text(f"run_version {version.run_version()}\n")
+    for f in list(TABLES.glob("*.csv")) + list(FIGS.glob("fig*.png")) + [TABLES / "VERSION.txt", runs.RESULTS_DIR / "summary.md"]:
+        f.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -611,6 +610,7 @@ def main() -> None:
     if len(fit_agg):
         parts += ["\n## Fit time and chosen settings (E1, mean per run)\n", md(fit_agg.reset_index())]
     (runs.RESULTS_DIR / "summary.md").write_text("\n".join(parts))
+    (TABLES / "VERSION.txt").write_text(f"run_version {version.run_version()}\n")        # written last: the generation is complete
     print("wrote summary.md")
 
 

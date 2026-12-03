@@ -92,9 +92,14 @@ def main() -> None:
     Xtr, ytr, Xva, yva = prepare()
     print(f"train {len(ytr)} rows, validation {len(yva)} rows, {Xtr.shape[1]} predictors", flush=True)
     runs.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    linear_sweep(Xtr, ytr, Xva, yva).to_csv(runs.RESULTS_DIR / "sweeps_linear.csv", index=False)
-    xgb_sweep(Xtr, ytr, Xva, yva).to_csv(runs.RESULTS_DIR / "sweeps_xgb.csv", index=False)
-    (runs.RESULTS_DIR / "sweeps_VERSION.txt").write_text(f"run_version {version.run_version()}\n")      # make_tables checks this stamp
+    stamp = runs.RESULTS_DIR / "sweeps_VERSION.txt"
+    stamp.unlink(missing_ok=True)                                   # no stamp while the sweep files are being replaced
+    lin, xg = linear_sweep(Xtr, ytr, Xva, yva), xgb_sweep(Xtr, ytr, Xva, yva)
+    for df, name in ((lin, "sweeps_linear.csv"), (xg, "sweeps_xgb.csv")):
+        df.to_csv(runs.RESULTS_DIR / (name + ".tmp"), index=False)
+    for name in ("sweeps_linear.csv", "sweeps_xgb.csv"):             # both files are replaced together, the stamp comes last
+        (runs.RESULTS_DIR / (name + ".tmp")).replace(runs.RESULTS_DIR / name)
+    stamp.write_text(f"sweep_version {version.sweep_version()}\n")
     print("done")
 
 

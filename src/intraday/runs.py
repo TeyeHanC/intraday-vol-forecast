@@ -8,6 +8,7 @@ long job can be stopped and resumed. Metrics and figures are always computed fro
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -40,23 +41,38 @@ def _paths(spec: RunSpec, root: Path = RESULTS_DIR) -> tuple[Path, Path]:
     return root / "predictions" / f"{spec.name}.parquet", root / f"{spec.name}.json"
 
 
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _payload_ok(p: Path, meta: dict) -> bool:
-    """The prediction file can be opened and has the number of rows the metadata recorded (an interrupted or damaged
-    write fails this)."""
+    """The prediction file is the one the metadata describes: it has the recorded checksum (a truncated, damaged or substituted file with the
+    same row count fails this) and opens with the recorded number of rows (review R18, R29)."""
     try:
-        return pq.ParquetFile(p).metadata.num_rows == meta.get("n_rows")
+        return _sha256(p) == meta.get("payload_sha256") and pq.ParquetFile(p).metadata.num_rows == meta.get("n_rows")
     except Exception:
         return False
 
 
+def _meta_ok(spec: RunSpec, meta: dict) -> bool:
+    return meta.get("spec") == asdict(spec)               # the metadata file belongs to this run, not to another one copied over it
+
+
 def exists(spec: RunSpec, root: Path = RESULTS_DIR, run_version: str | None = None) -> bool:
-    """True if the run's files exist, were made by the current code (hash in the metadata) and are intact."""
+    """True if the run's files exist, were made by the current code and inputs (hash in the metadata), belong together and are intact."""
     p, m = _paths(spec, root)
     if not (p.exists() and m.exists()):
         return False
-    meta = json.loads(m.read_text())
+    try:
+        meta = json.loads(m.read_text())
+    except ValueError:
+        return False
     want = run_version if run_version is not None else version.run_version()
-    return meta.get("version") == want and _payload_ok(p, meta)
+    return meta.get("version") == want and _meta_ok(spec, meta) and _payload_ok(p, meta)
 
 
 def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path = RESULTS_DIR, run_version: str | None = None) -> None:
@@ -71,9 +87,11 @@ def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path =
     out.to_parquet(tmp_p)
     tmp_p.replace(p)
     ver = run_version if run_version is not None else version.run_version()
-    # metadata is written last: a run counts as done only when both files are complete (review R12)
+    # the metadata comes last and records the payload's checksum, so metadata and payload are one unit: a crash between the two
+    # replacements leaves a mismatch that exists() and load_specs() reject (review R29)
     tmp = m.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"spec": asdict(spec), "version": ver, "seconds": round(float(seconds), 1), "n_rows": int(len(preds)), "fits": infos}, default=float))
+    tmp.write_text(json.dumps({"spec": asdict(spec), "version": ver, "payload_sha256": _sha256(p), "seconds": round(float(seconds), 1),
+                               "n_rows": int(len(preds)), "fits": infos}, default=float))
     tmp.replace(m)
 
 
@@ -87,7 +105,8 @@ def load_specs(root: Path = RESULTS_DIR, current_only: bool = True) -> list[tupl
     want = version.run_version()
     for m in sorted(Path(root).glob("*.json")):
         meta = json.loads(m.read_text())
-        if current_only and (meta.get("version") != want or not _payload_ok(_paths(RunSpec(**meta["spec"]), root)[0], meta)):
+        spec = RunSpec(**meta["spec"])
+        if current_only and (meta.get("version") != want or not _meta_ok(spec, meta) or not _payload_ok(_paths(spec, root)[0], meta)):
             continue
         out.append((RunSpec(**meta["spec"]), meta))
     return out
