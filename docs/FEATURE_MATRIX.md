@@ -48,9 +48,9 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | Claude | DONE (needs review) | commit tagged `[F28]` |
 | F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | DONE (needs review) | commit tagged `[F29]` |
 | F30 | Tables and figures for the report | 7, 8 | `scripts/make_figures.py` | results -> `reports/figures/` | | all | Claude | DONE (needs review) | commit tagged `[F30]` |
-| F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | | OPEN |  |
-| F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | | OPEN |  |
-| F33 | Submission package: README to run everything, clean code | upload | `README.md` | | | upload | | OPEN |  |
+| F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | Claude | WIP |  |
+| F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | Claude | WIP |  |
+| F33 | Submission package: README to run everything, clean code | upload | `README.md` | | | upload | Claude | WIP |  |
 | F34 | Team workflow: contributing guide, PR template, commit template, progress summary from the matrix and `[F##]` tags | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | matrix + git log -> `docs/PROGRESS.md` | `test_matrix_status` | summarizing work | | DONE | commit tagged `[F34]` |
 | F35 | Chinese version of the feature matrix (status columns generated from this file) and Chinese work steps | all | `scripts/sync_zh_matrix.py`, `docs/zh/`, `docs/FEATURE_MATRIX.zh.md`, `CONTRIBUTING.zh.md` | this matrix -> `docs/FEATURE_MATRIX.zh.md` | `test_zh_matrix_sync` | team usability | | DONE | commit tagged `[F35]` |
 
