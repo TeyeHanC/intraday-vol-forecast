@@ -1,0 +1,84 @@
+"""Returns, realized volatility, regression target and top-decile label.
+
+Definitions (project description, Section 2):
+    r_t       = log(P_t / P_{t-1})                    one-minute log return
+    RV_{t,H}  = sqrt( sum_{j=1..H} r_{t+j}^2 )        future realized volatility
+    y_{t,H}   = log(RV_{t,H} + eps)                   regression target
+
+All of these are computed inside a single trading day, so a window never crosses
+the close or the overnight gap (data-preparation step 7). A window that contains
+a missing trade minute is NaN, because gaps are not forward-filled (decision D8).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from . import config
+
+
+def _day_key(index: pd.DatetimeIndex) -> np.ndarray:
+    return index.normalize().asi8
+
+
+def log_returns(price: pd.Series) -> pd.Series:
+    """One-minute log return within each day. The first bar of a day is NaN
+    (no overnight return), and a return is NaN if either price is missing."""
+    day = pd.Series(_day_key(price.index), index=price.index)
+    prev = price.groupby(day).shift(1)
+    r = np.log(price / prev)
+    return r.replace([np.inf, -np.inf], np.nan)
+
+
+def future_rv(r: pd.Series, horizon: int) -> pd.Series:
+    """RV_{t,H}: root of the sum of squared returns over t+1 .. t+H.
+
+    NaN when any of those H returns is missing or the window would run past the
+    last bar of the day.
+    """
+    day = pd.Series(_day_key(r.index), index=r.index)
+    sq = r**2
+    window_sum = sq.groupby(day).transform(
+        lambda s: s.rolling(horizon, min_periods=horizon).sum()
+    )
+    fwd = window_sum.groupby(day).shift(-horizon)
+    return np.sqrt(fwd.clip(lower=0.0))
+
+
+def log_rv(rv: pd.Series, eps: float = config.EPS) -> pd.Series:
+    """Regression target y = log(RV + eps)."""
+    return np.log(rv + eps)
+
+
+def top_decile_threshold(rv_train: pd.Series, q: float = config.HIGH_VOL_QUANTILE) -> float:
+    """Threshold for the high-volatility class, from TRAINING data only (decision D1)."""
+    return float(rv_train.dropna().quantile(q))
+
+
+def high_vol_label(rv: pd.Series, threshold: float) -> pd.Series:
+    """1.0 if RV is at or above the threshold, 0.0 below, NaN where RV is NaN."""
+    out = (rv >= threshold).astype(float)
+    out[rv.isna()] = np.nan
+    return out
+
+
+def build_targets(
+    grid: pd.DataFrame,
+    horizons=config.HORIZONS,
+    price_col: str = "t_close",
+    eps: float = config.EPS,
+) -> pd.DataFrame:
+    """Targets for one asset on the RTH minute grid.
+
+    Columns: ret_1 (r_t, a feature input too), then for each H: rv_H and y_H.
+    The top-decile label is NOT built here because its threshold must be fit on
+    the training part of each fold.
+    """
+    r = log_returns(grid[price_col])
+    out = pd.DataFrame({"ret_1": r}, index=grid.index)
+    for h in horizons:
+        rv = future_rv(r, h)
+        out[f"rv_{h}"] = rv
+        out[f"y_{h}"] = log_rv(rv, eps)
+    return out
