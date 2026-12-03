@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 35 项，已完成 16 项，进行中 0 项，未开始 19 项。
+进度：共 35 项，已完成 16 项，进行中 3 项，未开始 16 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -37,9 +37,9 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F12]` |
 | F13 | 报价与流动性特征 | 4.3 | `features.quote` |  | RQ2 | Claude | 已完成（待复核） | commit tagged `[F13]` |
 | F14 | 日历与时段特征 | 4.4 | `features.calendar` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F14]` |
-| F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 |  | 未开始 |  |
-| F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all |  | 未开始 |  |
-| F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `tests/test_features_leakage.py` | itself | all |  | 未开始 |  |
+| F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 | Claude | 进行中 |  |
+| F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all | Claude | 进行中 |  |
+| F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `tests/test_features_leakage.py` | itself | all | Claude | 进行中 |  |
 | F18 | 历史波动率基线 | 5 | `models.HistoricalVol` |  | RQ1 |  | 未开始 |  |
 | F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 |  | 未开始 |  |
 | F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 |  | 未开始 |  |
