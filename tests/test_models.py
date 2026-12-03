@@ -65,8 +65,8 @@ def test_tuning_uses_only_the_training_rows_it_was_given():
 def test_xgb_reports_tuned_settings():
     X, y, times = make_xy()
     fit = models.fit_regressor("xgb", X, y, times, max_tune_rows=4000, n_jobs=2)
-    assert fit.info["max_depth"] in (3, 5, 7) and fit.info["n_estimators"] >= 10
-    assert len(fit.info["tuning"]) == len(models.XGB_GRID)
+    assert fit.info["max_depth"] in models.XGB_DEPTHS and fit.info["n_estimators"] >= 10
+    assert len(fit.info["tuning"]) == len(models.XGB_DEPTHS) + len(models.XGB_WEIGHTS) - 1
 
 
 @pytest.mark.parametrize("kind", ["logit", "xgb"])
@@ -115,9 +115,7 @@ def test_a_single_class_tuning_block_does_not_crash_the_classifiers():
 def test_tuning_grids_extend_past_the_values_that_were_picked_at_the_edge():
     assert min(models.LASSO_ALPHAS) <= 1e-6 and max(models.LASSO_ALPHAS) >= 0.3
     assert min(models.RIDGE_ALPHAS) <= 0.01 and max(models.RIDGE_ALPHAS) >= 1e5
-    depths = {c["max_depth"] for c in models.XGB_GRID}
-    weights = {c["min_child_weight"] for c in models.XGB_GRID}
-    assert depths == {3, 5, 7} and weights == {20, 100, 400}
+    assert set(models.XGB_DEPTHS) == {2, 3, 5, 7} and set(models.XGB_WEIGHTS) == {20, 100, 400}
 
 
 def test_xgb_refit_uses_the_tree_count_picked_on_the_inner_block():

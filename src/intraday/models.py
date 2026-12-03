@@ -30,8 +30,11 @@ XGB_FIXED = dict(
     tree_method="hist", learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
     reg_lambda=1.0, reg_alpha=0.0, max_bin=128,
 )
-# 3 depths x 3 minimum child weights, so a pick can be an interior setting and not only a corner (review R13)
-XGB_GRID = tuple(dict(max_depth=d, min_child_weight=w) for d in (3, 5, 7) for w in (20, 100, 400))
+# Coordinate search: depth first (at the base weight), then the minimum child weight (at the best depth). Depth 2 is included
+# because the first run picked the shallowest depth on offer, which is an edge (review R13).
+XGB_DEPTHS = (2, 3, 5, 7)
+XGB_WEIGHTS = (20, 100, 400)
+XGB_BASE_WEIGHT = 100
 XGB_MAX_TREES = 800
 XGB_EARLY_STOP = 30
 
@@ -122,7 +125,7 @@ def fit_regressor(
     *,
     tune: bool = True,
     params: dict | None = None,
-    max_tune_rows: int = 150_000,
+    max_tune_rows: int = 100_000,
     seed: int = 0,
     n_jobs: int = 8,
     prepare=None,
@@ -173,23 +176,30 @@ def fit_regressor(
             ok = np.isfinite(yi)
             itr = _subsample(tr & ok, max_tune_rows, rng)
             ev = _subsample(va & ok, max_tune_rows, rng)
-            best, best_score, best_trees, trials = None, np.inf, None, []
-            for cfg in XGB_GRID:
+            trials: list[dict] = []
+
+            def trial(cfg):
                 m = xgb.XGBRegressor(
                     **{**fixed, **cfg}, n_estimators=XGB_MAX_TREES, early_stopping_rounds=XGB_EARLY_STOP, eval_metric="rmse"
                 )
                 m.fit(Xi.iloc[itr], yi[itr], eval_set=[(Xi.iloc[ev], yi[ev])], verbose=False)
-                score = float(m.best_score)
-                trials.append({**cfg, "rmse": score, "trees": int(m.best_iteration) + 1})
-                if score < best_score:
-                    best, best_score, best_trees = cfg, score, int(m.best_iteration) + 1
+                trials.append({**cfg, "rmse": float(m.best_score), "trees": int(m.best_iteration) + 1})
+
+            for d in XGB_DEPTHS:                                              # step 1: depth
+                trial(dict(max_depth=d, min_child_weight=XGB_BASE_WEIGHT))
+            best_d = min(trials, key=lambda t: t["rmse"])["max_depth"]
+            for w in XGB_WEIGHTS:                                             # step 2: minimum child weight at that depth
+                if w != XGB_BASE_WEIGHT:
+                    trial(dict(max_depth=best_d, min_child_weight=w))
+            top = min(trials, key=lambda t: t["rmse"])
+            best, best_trees = dict(max_depth=top["max_depth"], min_child_weight=top["min_child_weight"]), top["trees"]
             info["tuning"] = trials
             fixed.update(best)
             n_trees = max(10, best_trees)                    # the count picked on the inner block (review R13)
         else:
             n_trees = int((params or {}).get("n_estimators", 200))
             if "max_depth" not in fixed:
-                fixed.update(XGB_GRID[1])
+                fixed.update(dict(max_depth=3, min_child_weight=XGB_BASE_WEIGHT))
         model = xgb.XGBRegressor(**fixed, n_estimators=n_trees)
         model.fit(X, y, verbose=False)
         info.update({k: fixed[k] for k in ("max_depth", "min_child_weight", "learning_rate")}, n_estimators=n_trees)
@@ -261,7 +271,7 @@ def fit_classifier(
         return Fitted("logit", model, cols, info, proba=True)
 
     if kind == "xgb":
-        fixed = {**XGB_FIXED, "n_jobs": n_jobs, "random_state": seed, **XGB_GRID[0]}
+        fixed = {**XGB_FIXED, "n_jobs": n_jobs, "random_state": seed, "max_depth": 3, "min_child_weight": 20}
         n_trees = 200
         if tune:
             tr, va = inner_split(times)
