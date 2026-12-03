@@ -50,6 +50,14 @@ workflow existed are listed in the `Done in` column by hand.
 
 ## Remote and sharing
 
-This repo currently has no remote. Create the shared remote (for example on GitHub) as a team decision,
-then `git remote add origin <url>` and push `main`. Do not commit raw data (`data/raw/` is git-ignored);
-each person unzips `intraday.zip` into `data/raw/`.
+The shared remote is the private GitHub repository `TeyeHanC/intraday-vol-forecast` (owner: TeyeHanC; add teammates as collaborators).
+
+```bash
+git clone https://github.com/TeyeHanC/intraday-vol-forecast.git
+cd intraday-vol-forecast
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+git config commit.template .gitmessage
+```
+
+Do not commit raw data (`data/raw/` is git-ignored); each person unzips `intraday.zip` into `data/raw/`.
+Branch per F-id, open a PR into `main`, squash merge with the title `[F11] ...`.

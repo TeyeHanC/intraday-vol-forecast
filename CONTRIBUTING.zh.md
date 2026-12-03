@@ -50,5 +50,14 @@
 
 ## 远程仓库
 
-目前没有远程仓库。是否建 GitHub 仓库由小组决定，建好后运行 `git remote add origin <地址>` 再推送 `main`。
+共享的远程仓库是私有的 GitHub 仓库 `TeyeHanC/intraday-vol-forecast`（所有者 TeyeHanC，队友要被加为协作者）。
+
+```bash
+git clone https://github.com/TeyeHanC/intraday-vol-forecast.git
+cd intraday-vol-forecast
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+git config commit.template .gitmessage
+```
+
 原始数据（`data/raw/`）不提交，每个人自己把 `intraday.zip` 解压到 `data/raw/`。
+每项工作开一个带 F 编号的分支，通过 PR 合并到 `main`，用 squash merge，标题写 `[F11] ...`。
