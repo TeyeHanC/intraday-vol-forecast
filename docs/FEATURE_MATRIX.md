@@ -35,10 +35,10 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F15 | Cross-asset predictors (mean of the other 16) | 4.4 | `features.cross_asset` | all grids -> columns | | RQ1, RQ3 | Claude | DONE (needs review) | commit tagged `[F15]` |
 | F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | Claude | DONE (needs review) | commit tagged `[F16]` |
 | F17 | Leakage test for every feature (value at t unchanged if data after t is edited) | 3 | `test_features.py`, `test_cross_asset.py`, `test_dataset.py` | | itself | all | Claude | DONE (needs review) | commit tagged `[F17]` |
-| F18 | Historical-volatility baseline | 5 | `models.HistoricalVol` | past RV -> forecast | | RQ1 | | OPEN |  |
-| F19 | Ridge and Lasso, alpha chosen inside the fold | 5 | `models.make_linear` | X, y -> model | | RQ1, RQ7 | | OPEN |  |
-| F20 | XGBoost regressor, tuned inside the fold | 5 | `models.make_xgb` | X, y -> model | | RQ1, RQ7 | | OPEN |  |
-| F21 | Classifiers for the top-decile task (regularized logistic, XGBoost) | 2, 7 | `models.make_classifier` | X, label -> model | | RQ5 | | OPEN |  |
+| F18 | Historical-volatility baseline | 5 | `models.HistoricalVol` | past RV -> forecast | | RQ1 | Claude | WIP |  |
+| F19 | Ridge and Lasso, alpha chosen inside the fold | 5 | `models.make_linear` | X, y -> model | | RQ1, RQ7 | Claude | WIP |  |
+| F20 | XGBoost regressor, tuned inside the fold | 5 | `models.make_xgb` | X, y -> model | | RQ1, RQ7 | Claude | WIP |  |
+| F21 | Classifiers for the top-decile task (regularized logistic, XGBoost) | 2, 7 | `models.make_classifier` | X, label -> model | | RQ5 | Claude | WIP |  |
 | F22 | Pipeline: separate model per asset | 5 | `pipelines.per_asset` | folds -> predictions | | RQ3 | | OPEN |  |
 | F23 | Pipeline: single pooled model | 5 | `pipelines.pooled` | folds -> predictions | | RQ3 | | OPEN |  |
 | F24 | Pipeline: pooled with asset ids and per-asset normalized features | 5 | `pipelines.pooled_ids` | folds -> predictions | | RQ3 | | OPEN |  |
