@@ -18,26 +18,25 @@ import pandas as pd
 
 from . import config, cross_asset, features, io, targets, version
 
-TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}")]
+TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}", f"gap_{h}")]
 
-# Feature sets for the ablation experiment E2 (docs/FEATURE_MATRIX.md section B).
+# Feature sets for the ablation experiment E2 (docs/FEATURE_MATRIX.md section B). "ALL" = trade + quote + cross-asset.
 ABLATION_SETS = {
     "T": ("price_vol", "activity", "calendar"),
     "TQ": ("price_vol", "activity", "calendar", "quote"),
-    "TQC": ("price_vol", "activity", "calendar", "quote", "cross"),
+    "ALL": ("price_vol", "activity", "calendar", "quote", "cross"),
 }
-ABLATION_SETS["ALL"] = ABLATION_SETS["TQC"]
 
 
-def build_own_from_grid(grid: pd.DataFrame, horizons=config.HORIZONS) -> pd.DataFrame:
-    """Own-asset predictors (float32) and targets for one asset."""
-    feats = features.build_asset_features(grid)
+def build_own_from_grid(grid: pd.DataFrame, horizons=config.HORIZONS, window: str = "base") -> pd.DataFrame:
+    """Own-asset predictors (float32) and targets for one asset. ``window`` names a features.WINDOW_CONFIGS entry."""
+    feats = features.build_asset_features(grid, win=features.WINDOW_CONFIGS[window])
     tg = targets.build_targets(grid, horizons=horizons).drop(columns=["ret_1"])   # ret_1 is already a predictor
     return pd.concat([feats, tg.astype("float64")], axis=1)
 
 
 def load_own(
-    assets=config.ASSETS, raw_dir: Path | None = None, cache: bool = True, stage: str = "dev"
+    assets=config.ASSETS, raw_dir: Path | None = None, cache: bool = True, stage: str = "dev", window: str = "base"
 ) -> dict[str, pd.DataFrame]:
     """Own predictors and targets for each asset, cached as parquet.
 
@@ -47,7 +46,7 @@ def load_own(
     if stage not in ("dev", "final"):
         raise ValueError("stage must be 'dev' or 'final'")
     end_before = config.DEVELOPMENT_END if stage == "dev" else None
-    folder = config.PROCESSED_DIR / f"{stage}_{version.data_version()}"
+    folder = config.PROCESSED_DIR / f"{stage}_{window}_{version.data_version()}"
     out = {}
     for a in assets:
         path = folder / f"own_{a}.parquet"
@@ -55,7 +54,7 @@ def load_own(
             out[a] = pd.read_parquet(path)
             continue
         grid, _ = io.load_asset(a, raw_dir, end_before=end_before)
-        f = build_own_from_grid(grid)
+        f = build_own_from_grid(grid, window=window)
         if cache and raw_dir is None:
             folder.mkdir(parents=True, exist_ok=True)
             f.to_parquet(path)
@@ -86,6 +85,10 @@ def predictor_columns(frame: pd.DataFrame) -> list[str]:
 
 
 def ablation_columns(frame: pd.DataFrame, feature_set: str = "ALL") -> list[str]:
+    """Predictor columns of a feature set. Names starting with ``W_`` (window experiment E6) use all predictors of the
+    data set that was built with that window configuration."""
+    if feature_set.startswith("W_"):
+        feature_set = "ALL"
     groups = features.feature_groups(predictor_columns(frame))
     cols: list[str] = []
     for g in ABLATION_SETS[feature_set]:

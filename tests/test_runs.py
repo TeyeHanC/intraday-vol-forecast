@@ -39,3 +39,12 @@ def test_save_load_roundtrip_and_resume(tmp_path):
     assert len(back) == 5 and set(back["asset"].astype(str)) == {"A", "B"}
     (found, meta), = runs.load_specs(tmp_path)
     assert found == spec and meta["fits"][0]["alpha"] == 10.0
+
+
+def test_window_experiment_runs_only_for_horizon_15_with_two_alternative_window_sets():
+    specs = rx.make_specs(["e6"], [5, 15, 30], ["fold1", "fold2", "fold3", "fold4"])
+    assert len(specs) == 2 * 2 * 4 and {s.horizon for s in specs} == {15}
+    assert {s.feature_set for s in specs} == {"W_short", "W_long"} and {s.pipeline for s in specs} == {"pooled_ids"}
+    assert {rx.window_of(s) for s in specs} == {"short", "long"}
+    e1 = rx.make_specs(["e1"], [15], ["fold1"])
+    assert {rx.window_of(s) for s in e1} == {"base"}

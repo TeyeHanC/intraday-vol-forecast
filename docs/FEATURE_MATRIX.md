@@ -46,7 +46,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F26 | Regression metrics: MAE, RMSE (log vol), OOS R2 vs baseline, QLIKE, rank correlation | 7 | `evaluation.regression_metrics` | y, yhat -> numbers | | RQ1-RQ4 | Claude | DONE (needs review) | commit tagged `[F26]` |
 | F27 | Classification metrics: PR-AUC, recall in top decile, calibration | 7 | `evaluation.classification_metrics` | label, prob -> numbers | | RQ5 | Claude | DONE (needs review) | commit tagged `[F27]` |
 | F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | Claude | DONE (needs review) | commit tagged `[F28]` |
-| F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | WIP (review fixes) | commit tagged `[F29]` |
+| F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | DONE (needs review) | commit tagged `[F29]` |
 | F30 | Tables and figures for the report | 7, 8 | `scripts/make_figures.py` | results -> `reports/figures/` | | all | Claude | DONE (needs review) | commit tagged `[F30]` |
 | F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | Claude | DONE (needs review) | commit tagged `[F31]` (script written, NOT run) |
 | F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | Claude | WIP |  |
@@ -58,7 +58,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F38 | Fold-fitted preparation: time-of-day volume baseline, per-asset normalization and class thresholds fitted on the fit rows only, including inside the inner tuning split | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | train rows -> transformed X, labels | `test_prep`, `test_pipelines` | R1, R2 | Claude | DONE (needs review) | commit tagged `[F38]` |
 | F39 | Model robustness: keep all-missing predictors, single-class classifier fallback, wider tuning grids, use the picked tree count | 5 | `models.py` |  | `test_models` | R8, R13 | Claude | DONE (needs review) | commit tagged `[F39]` |
 | F40 | Fair tables: complete comparison groups only, regime cut points from eligible training rows, classification slices, metric edge cases | 7 | `make_tables.py`, `evaluation.py` | runs -> tables | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | DONE (needs review) | commit tagged `[F40]` |
-| F41 | E6 window-size experiment; D8 sensitivity (strict vs carry-forward); full-window-baseline sensitivity | 4, 5 | `features.WindowConfig`, `run_experiments.py` |  | `test_features` | R10, R7 | Claude | WIP | |
+| F41 | E6 window-size experiment; D8 sensitivity (strict vs carry-forward); full-window-baseline sensitivity | 4, 5 | `features.WindowConfig`, `run_experiments.py` |  | `test_features` | R10, R7 | Claude | DONE (needs review) | commit tagged `[F41]` |
 | F42 | Documentation synchronized with the code; written response to the independent review | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  |  | R14 | Claude | WIP | |
 
 ---

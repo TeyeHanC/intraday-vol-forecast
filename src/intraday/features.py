@@ -20,6 +20,7 @@ Cross-asset features (P5) live in ``cross_asset.py`` because they need all asset
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -28,12 +29,26 @@ from . import config, targets
 
 N_BARS = 390  # 09:30 .. 15:59
 
-RET_WINDOWS = (1, 5, 15, 30)
-VOL_WINDOWS = (1, 5, 15, 30, 60)
-RANGE_WINDOWS = (5, 15, 30, 60)
-ACT_SUM_WINDOWS = (5, 15, 30, 60)
-ACT_MA_WINDOWS = (5, 30)
-QUOTE_WINDOWS = (5, 15, 30)
+@dataclass(frozen=True)
+class WindowConfig:
+    """Rolling-window sizes (minutes) used by the predictor groups. The project description asks to experiment with them.
+    1, 5, 15 and 30 are always present for returns and past RV (required by the description, the baseline and the
+    cross-asset predictors); the configurations differ in the extra and the larger windows."""
+    ret: tuple = (1, 5, 15, 30)
+    vol: tuple = (1, 5, 15, 30, 60)
+    rng: tuple = (5, 15, 30, 60)
+    act_sum: tuple = (5, 15, 30, 60)
+    act_ma: tuple = (5, 30)
+    quote: tuple = (5, 15, 30)
+
+
+WINDOW_CONFIGS = {
+    "base": WindowConfig(),
+    "short": WindowConfig(vol=(1, 5, 15, 30), rng=(5, 15), act_sum=(5, 15), act_ma=(5,), quote=(5, 15)),
+    "long": WindowConfig(vol=(1, 5, 15, 30, 60, 120), rng=(5, 15, 30, 60, 120), act_sum=(5, 15, 30, 60, 120),
+                         act_ma=(5, 30, 60), quote=(5, 15, 30, 60)),
+}
+BASE = WINDOW_CONFIGS["base"]
 TOD_BUCKET = 5          # minutes per time-of-day bucket for the volume baseline
 
 
@@ -122,7 +137,7 @@ def _log_rv(r2: np.ndarray, w: int, eps: float) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # P1: price and volatility
 
-def price_vol(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
+def price_vol(grid: pd.DataFrame, eps: float = config.EPS, win: WindowConfig = BASE) -> pd.DataFrame:
     price = targets.fill_price_within_day(grid["t_close"])
     p = _to_2d(price)
     r = _to_2d(targets.log_returns(price))
@@ -133,26 +148,27 @@ def price_vol(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
     low = np.where(np.isnan(low), p, low)
 
     cols: dict[str, np.ndarray] = {}
-    for w in RET_WINDOWS:
+    for w in win.ret:
         cols[f"ret_{w}"] = r if w == 1 else _roll_sum(r, w)
     lrv = {}
-    for w in VOL_WINDOWS:
+    for w in win.vol:
         lrv[w] = np.log(np.abs(r) + eps) if w == 1 else _log_rv(r2, w, eps)
         cols[f"lrv_{w}"] = lrv[w]
-    for w in RANGE_WINDOWS:
+    for w in win.rng:
         hi, lo = _roll_ext(high, w, "max"), _roll_ext(low, w, "min")
         cols[f"range_{w}"] = (hi - lo) / p
         cols[f"dist_high_{w}"] = np.log(p / hi)       # <= 0
         cols[f"dist_low_{w}"] = np.log(p / lo)        # >= 0
     cols["lvr_5_30"] = lrv[5] - lrv[30]               # log of the ratio of short to long volatility
-    cols["lvr_15_60"] = lrv[15] - lrv[60]
+    if 60 in lrv:
+        cols["lvr_15_60"] = lrv[15] - lrv[60]
     return _frame(cols, grid.index)
 
 
 # ---------------------------------------------------------------------------
 # P2: trading activity, plus the gap flags (P7)
 
-def activity(grid: pd.DataFrame) -> pd.DataFrame:
+def activity(grid: pd.DataFrame, win: WindowConfig = BASE) -> pd.DataFrame:
     vol = _to_2d(grid["t_volume"].fillna(0.0))
     val = _to_2d(grid["t_value"].fillna(0.0))
     tck = _to_2d(grid["t_ticks"].fillna(0.0))
@@ -161,9 +177,9 @@ def activity(grid: pd.DataFrame) -> pd.DataFrame:
     cols: dict[str, np.ndarray] = {}
     for name, x in (("lvol", vol), ("lval", val), ("ltick", tck)):
         cols[f"{name}_1"] = np.log1p(x)
-        for w in ACT_SUM_WINDOWS:
+        for w in win.act_sum:
             cols[f"{name}_sum_{w}"] = np.log1p(_roll_sum(x, w))
-        for w in ACT_MA_WINDOWS:
+        for w in win.act_ma:
             cols[f"{name}_ma_{w}"] = np.log1p(_roll_mean(x, w))
     ma = {w: _roll_mean(vol, w) for w in (5, 15, 30, 60)}
     cols["vol_accel_5_30"] = np.log((ma[5] + 1.0) / (ma[30] + 1.0))
@@ -176,7 +192,7 @@ def activity(grid: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # P3: quotes and liquidity
 
-def quote(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
+def quote(grid: pd.DataFrame, eps: float = config.EPS, win: WindowConfig = BASE) -> pd.DataFrame:
     bid, ask = _to_2d(grid["b_close"]), _to_2d(grid["a_close"])
     ok = (bid > 0) & (ask > 0) & (ask >= bid)       # crossed or missing quotes are treated as no update
     observed = ok
@@ -186,7 +202,7 @@ def quote(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
     spread = (ask - bid) / mid * 1e4                # relative spread in basis points
 
     cols: dict[str, np.ndarray] = {"spread_bp": spread}
-    for w in QUOTE_WINDOWS:
+    for w in win.quote:
         cols[f"spr_ma_{w}"] = _roll_mean(spread, w)
         cols[f"spr_sd_{w}"] = _roll_std(spread, w)
         cols[f"spr_max_{w}"] = _roll_ext(spread, w, "max")
@@ -194,7 +210,7 @@ def quote(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
         cols[f"spr_chg_{k}"] = spread - _shift(spread, k)
         cols[f"mret_{k}"] = np.log(mid / _shift(mid, k))
     mr = np.log(mid / _shift(mid, 1))
-    for w in QUOTE_WINDOWS:
+    for w in win.quote:
         cols[f"lmrv_{w}"] = _log_rv(mr * mr, w, eps)
 
     bv, av = _to_2d(grid["b_volume"].fillna(0.0)), _to_2d(grid["a_volume"].fillna(0.0))
@@ -206,7 +222,7 @@ def quote(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
             return np.where(tot > 0, (b - a) / tot, 0.0)
 
     cols["qimb_1"] = imb(bv, av)
-    for w in QUOTE_WINDOWS:
+    for w in win.quote:
         cols[f"qimb_{w}"] = imb(_roll_sum(bv, w), _roll_sum(av, w))
         cols[f"qtimb_{w}"] = imb(_roll_sum(bt, w), _roll_sum(at, w))
         cols[f"lq_ticks_{w}"] = np.log1p(_roll_sum(bt + at, w))
@@ -258,6 +274,6 @@ def feature_groups(columns) -> dict[str, list[str]]:
     return out
 
 
-def build_asset_features(grid: pd.DataFrame) -> pd.DataFrame:
-    """Own-asset predictors (groups price_vol, activity, quote, calendar)."""
-    return pd.concat([price_vol(grid), activity(grid), quote(grid), calendar(grid.index)], axis=1)
+def build_asset_features(grid: pd.DataFrame, win: WindowConfig = BASE) -> pd.DataFrame:
+    """Own-asset predictors (groups price_vol, activity, quote, calendar) with the window sizes of ``win``."""
+    return pd.concat([price_vol(grid, win=win), activity(grid, win=win), quote(grid, win=win), calendar(grid.index)], axis=1)

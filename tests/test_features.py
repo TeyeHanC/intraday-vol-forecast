@@ -138,3 +138,31 @@ def test_features_at_t_do_not_depend_on_later_bars(name):
     )
     if name != "calendar":
         assert not np.allclose(base.iloc[k + 1 :].to_numpy(dtype=float), after.iloc[k + 1 :].to_numpy(dtype=float), equal_nan=True)
+
+
+@pytest.mark.parametrize("name", list(features.WINDOW_CONFIGS))
+def test_every_window_configuration_keeps_the_columns_other_code_relies_on(name):
+    f = features.build_asset_features(make_grid(3), win=features.WINDOW_CONFIGS[name])
+    for c in ("ret_1", "ret_5", "lrv_5", "lrv_15", "lrv_30", "lvol_ma_5", "mso", "trade_missing"):
+        assert c in f.columns, (name, c)
+    assert not np.isinf(f.to_numpy(dtype=float)).any()
+    features.feature_groups(f.columns)                                     # every column belongs to one group
+
+
+def test_window_configurations_differ_in_the_expected_way():
+    cols = {n: set(features.build_asset_features(make_grid(3), win=w).columns) for n, w in features.WINDOW_CONFIGS.items()}
+    assert cols["short"] < cols["base"] < cols["long"]
+    assert "lrv_120" in cols["long"] and "lrv_120" not in cols["base"] and "lvr_15_60" not in cols["short"]
+
+
+@pytest.mark.parametrize("name", ["short", "long"])
+def test_other_window_configurations_are_causal_too(name):
+    g = make_grid(8, seed=4)
+    k = 3 * N + 100
+    w = features.WINDOW_CONFIGS[name]
+    base = features.build_asset_features(g, win=w)
+    h = g.copy()
+    num = [h.columns.get_loc(c) for c in h.select_dtypes("number").columns]
+    h.iloc[k + 1 :, num] *= np.random.default_rng(1).uniform(1.4, 3.0, size=(len(h) - k - 1, len(num)))
+    after = features.build_asset_features(h, win=w)
+    np.testing.assert_allclose(base.iloc[: k + 1].to_numpy(dtype=float), after.iloc[: k + 1].to_numpy(dtype=float), rtol=1e-5, atol=1e-6, equal_nan=True)

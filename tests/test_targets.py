@@ -115,7 +115,7 @@ def test_build_targets_columns():
     price = pd.Series(100 + np.sin(np.arange(60)), index=idx)
     grid = pd.DataFrame({"t_close": price})
     out = targets.build_targets(grid, horizons=(5, 15))
-    assert list(out.columns) == ["ret_1", "rv_5", "y_5", "rv_15", "y_15"]
+    assert list(out.columns) == ["ret_1", "rv_5", "y_5", "gap_5", "rv_15", "y_15", "gap_15"]
     # The target at t uses returns t+1..t+15, so bar 0 is valid (its own return is not used)
     # and only the last 15 bars have no full window.
     assert out["y_15"].notna().sum() == 60 - 15
@@ -132,3 +132,18 @@ def test_no_label_reaches_into_minutes_outside_the_session():
     assert filled["y_5"].iloc[20:].isna().all()    # windows 21..25 and beyond reach past the last bar
     no_flag = targets.build_targets(grid.drop(columns="in_session"), horizons=(5,))
     assert no_flag["y_5"].iloc[20:25].notna().all()    # without the flag, carry-forward would invent zero returns
+
+
+def test_gap_flag_marks_target_windows_that_contain_a_no_trade_minute():
+    idx = _day("2021-01-04", 30)
+    price = pd.Series(100 + np.sin(np.arange(30)), index=idx)
+    price.iloc[10] = np.nan
+    out = targets.build_targets(pd.DataFrame({"t_close": price}), horizons=(5,))
+    g = out["gap_5"]
+    assert g.iloc[5:11].eq(1.0).all()          # windows t..t+5 that include bar 10 are bars 5..10
+    assert g.iloc[:5].eq(0.0).all() and g.iloc[11:25].eq(0.0).all()
+    assert g.iloc[25:].isna().all()            # windows running past the day have no flag
+    clean = out[(g == 0.0)]
+    strict = targets.build_targets(pd.DataFrame({"t_close": price}), horizons=(5,), fill_gaps=False)
+    both = clean.index.intersection(strict["y_5"].dropna().index)
+    np.testing.assert_allclose(clean.loc[both, "y_5"], strict.loc[both, "y_5"])   # no gap in the window: carry or not, same target

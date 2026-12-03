@@ -41,6 +41,7 @@ def _prediction_frame(long: pd.DataFrame, va: np.ndarray, horizon: int, pred: np
     )
     out["y"] = v[f"y_{horizon}"].to_numpy()
     out["rv"] = v[f"rv_{horizon}"].to_numpy()
+    out["gap"] = v[f"gap_{horizon}"].to_numpy()          # 1 if the target window contains a no-trade minute
     return out
 
 

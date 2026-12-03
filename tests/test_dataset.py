@@ -46,7 +46,7 @@ def test_stack_and_valid_rows():
 def test_ablation_sets_are_nested():
     own = {a: dataset.build_own_from_grid(make_grid(3, seed=i)) for i, a in enumerate("ABC")}
     f = dataset.attach_cross(own)["A"]
-    t, tq, tqc = (set(dataset.ablation_columns(f, s)) for s in ("T", "TQ", "TQC"))
+    t, tq, tqc = (set(dataset.ablation_columns(f, s)) for s in ("T", "TQ", "ALL"))
     assert t < tq < tqc
     assert not any(c.startswith(("spread", "spr_", "qimb", "x")) for c in t)
 

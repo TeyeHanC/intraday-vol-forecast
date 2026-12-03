@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 42 项，已完成 37 项，进行中 5 项，未开始 0 项。
+进度：共 42 项，已完成 39 项，进行中 3 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -51,7 +51,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` |  | RQ1-RQ4 | Claude | 已完成（待复核） | commit tagged `[F26]` |
 | F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F27]` |
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
-| F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 进行中 | commit tagged `[F29]` |
+| F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
 | F30 | 报告用的表格和图 | 7, 8 | `scripts/make_figures.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
 | F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]` (script written, NOT run) |
 | F32 | 报告：四个主要发现和概念解释 | 8 | `reports/` |  | all | Claude | 进行中 |  |
@@ -63,7 +63,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F38 | 按折叠拟合的预处理：时段成交量基线、按资产标准化、分类阈值，只用拟合行，内层调参时也一样 | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | `test_prep`, `test_pipelines` | R1, R2 | Claude | 已完成（待复核） | commit tagged `[F38]` |
 | F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 已完成（待复核） | commit tagged `[F39]` |
 | F40 | 公平的汇总表：只用完整的比较组、市场状态分界只用合格训练行、分类切分、指标边界情况 | 7 | `make_tables.py`, `evaluation.py` | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | 已完成（待复核） | commit tagged `[F40]` |
-| F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 进行中 |  |
+| F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 已完成（待复核） | commit tagged `[F41]` |
 | F42 | 文档与代码同步；对独立复核的书面回应 | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  | R14 | Claude | 进行中 |  |
 
 ---

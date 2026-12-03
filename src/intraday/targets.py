@@ -74,6 +74,16 @@ def fill_price_within_day(price: pd.Series) -> pd.Series:
     return price.groupby(day).ffill()
 
 
+def gap_in_window(missing: pd.Series, horizon: int) -> pd.Series:
+    """1.0 if any bar among t .. t+H has no trade (the window that determines RV_{t,H}), 0.0 if none, NaN where the
+    window runs past the day. Used for the strict-window sensitivity: rows with 0.0 have the same target with or
+    without carrying prices forward."""
+    day = pd.Series(_day_key(missing.index), index=missing.index)
+    n = missing.astype(float).groupby(day).transform(lambda s: s.rolling(horizon + 1, min_periods=horizon + 1).sum())
+    fwd = n.groupby(day).shift(-horizon)
+    return (fwd > 0).astype(float).where(fwd.notna())
+
+
 def build_targets(
     grid: pd.DataFrame,
     horizons=config.HORIZONS,
@@ -93,6 +103,7 @@ def build_targets(
     (docs/QUESTIONS.md D8), so use it only as a sensitivity check.
     """
     price = grid[price_col]
+    missing = price.isna()
     if fill_gaps:
         price = fill_price_within_day(price)
     if "in_session" in grid:
@@ -103,4 +114,5 @@ def build_targets(
         rv = future_rv(r, h)
         out[f"rv_{h}"] = rv
         out[f"y_{h}"] = log_rv(rv, eps)
+        out[f"gap_{h}"] = gap_in_window(missing, h)
     return out

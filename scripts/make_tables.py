@@ -82,7 +82,7 @@ def common(frames: list[pd.DataFrame]) -> list[pd.DataFrame]:
 
 def expected_specs(select) -> set[runs.RunSpec]:
     """Every run the planned grid needs for the comparison picked by ``select`` (E1, E2, E5, LOAO)."""
-    return {s for s in rx.make_specs(["e1", "e2", "e5", "loao"], list(HORIZONS), list(FOLDS)) if select(s)}
+    return {s for s in rx.make_specs(["e1", "e2", "e5", "e6", "loao"], list(HORIZONS), list(FOLDS)) if select(s)}
 
 
 def group_common(all_runs, select, group_by=("horizon",), expected=None) -> dict[tuple, list[tuple[runs.RunSpec, pd.DataFrame]]]:
@@ -153,17 +153,20 @@ def e1_tables(all_runs):
     sel = lambda s: s.exp == "e1"
     exp = expected_specs(sel)
     g = group_common(all_runs, sel, expected=exp)
-    rows, rows_fw = [], []
+    rows, rows_fw, rows_strict = [], [], []
     for (h,), items in g.items():
         for spec, f in items:
             rows.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f)})
             # sensitivity: only minutes where the baseline sees a full H-minute window (at least H minutes after the open)
             rows_fw.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["mso"] >= h])})
+            # sensitivity D8: strict windows = target windows without a no-trade minute (same target with or without carry-forward)
+            rows_strict.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["gap"] == 0.0])})
     if not rows:
         return pd.DataFrame(columns=["H", "model", "pipeline"]), g
     t = pd.DataFrame(rows).sort_values(["H", "model", "pipeline"])
     table(t, "e1_summary.csv", index=False)
     table(pd.DataFrame(rows_fw).sort_values(["H", "model", "pipeline"]), "e1_summary_fullwindow.csv", index=False)
+    table(pd.DataFrame(rows_strict).sort_values(["H", "model", "pipeline"]), "e1_summary_strict.csv", index=False)
 
     byfold = []
     gf = group_common(all_runs, sel, group_by=("horizon", "fold"), expected=exp)
@@ -349,6 +352,37 @@ def ablation(all_runs):
     fig.suptitle("Do quote and cross-asset predictors add to trade data? (pooled + ids)", x=0.01, ha="left", fontsize=10)
     fig.tight_layout()
     save(fig, "fig5_ablation.png")
+    return t
+
+
+# ---------------------------------------------------------------------------
+# E6 window sizes
+
+def windows(all_runs):
+    sel = lambda s: s.exp == "e6" or (s.exp == "e1" and s.horizon == 15 and s.pipeline == "pooled_ids" and s.model in ("lasso", "xgb"))
+    g = group_common(all_runs, sel, expected=expected_specs(sel))
+    rows = []
+    for (h,), items in g.items():
+        for spec, f in items:
+            m = ev.regression_metrics(f)
+            rows.append({"H": h, "model": spec.model, "windows": spec.feature_set[2:] if spec.feature_set.startswith("W_") else "base",
+                         **{k: m[k] for k in ("n", "rmse", "r2_oos", "qlike", "spearman")}})
+    if not rows:
+        return pd.DataFrame()
+    t = pd.DataFrame(rows).sort_values(["model", "windows"])
+    table(t, "e6_windows.csv", index=False)
+    fig, ax = plt.subplots(figsize=(5.6, 3.2))
+    w = 0.34
+    for j, m in enumerate(["lasso", "xgb"]):
+        x = t[t.model == m].set_index("windows").reindex(["short", "base", "long"])
+        ax.bar(np.arange(3) + (j - 0.5) * (w + 0.02), x["r2_oos"], w, color=COLOR[m], label=LABEL[m], linewidth=0)
+    ax.set_xticks(range(3), ["short", "base", "long"])
+    ax.set_ylabel("out-of-sample R² vs historical vol.")
+    ax.set_title("Rolling-window sizes, H = 15 min (pooled + ids)", loc="left", fontsize=9)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="lower right")
+    fig.tight_layout()
+    save(fig, "fig10_window_sizes.png")
     return t
 
 
@@ -541,6 +575,7 @@ def main() -> None:
     sl = slice_tables(g, regime_by_fold)
     fig_r2(t), fig_tod(sl), fig_assets(sl), fig_regime(sl)
     abl = ablation(all_runs)
+    win = windows(all_runs)
     clf = classification(all_runs, regime_by_fold)
     lo = loao(all_runs)
     fit_agg = fits_tables()
@@ -553,6 +588,8 @@ def main() -> None:
     parts += ["\n## Historical-volatility baseline\n", md(base), "\n## Models x pipelines (E1)\n", md(summ)]
     if len(abl):
         parts += ["\n## Feature-set ablation (E2)\n", md(abl)]
+    if len(win):
+        parts += ["\n## Rolling-window sizes (E6)\n", md(win)]
     if len(clf):
         parts += ["\n## Top-decile classification (E5)\n", md(clf)]
     if len(lo):
