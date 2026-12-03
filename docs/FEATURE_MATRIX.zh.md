@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 35 项，已完成 23 项，进行中 4 项，未开始 8 项。
+进度：共 35 项，已完成 27 项，进行中 0 项，未开始 8 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -44,10 +44,10 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F19]` |
 | F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F20]` |
 | F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F21]` |
-| F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 | Claude | 进行中 |  |
-| F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 | Claude | 进行中 |  |
-| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 进行中 |  |
-| F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.loao` |  | RQ3 | Claude | 进行中 |  |
+| F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F22]` |
+| F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
+| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
+| F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.loao` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F25]` |
 | F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` |  | RQ1-RQ4 |  | 未开始 |  |
 | F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` |  | RQ5 |  | 未开始 |  |
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 |  | 未开始 |  |
