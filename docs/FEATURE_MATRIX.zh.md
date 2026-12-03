@@ -37,7 +37,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 64 项，已完成 62 项，进行中 2 项，未开始 0 项。
+进度：共 65 项，已完成 63 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -105,6 +105,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F62 | 最终测试第一次批准的原子性：只有一个调用者能创建的独占文件，所以两个同时发起的普通运行不可能都被批准 | 6 | `run_final.reserve_attempt` | `test_run_final` | audit I-b (INV5) | Claude | 已完成（待复核） | commit tagged `[F62]` |
 | F63 | 数据覆盖诊断：对照 NYSE 日历的整日缺档，以及多只资产同时缺的分钟；更正问题矩阵和报告里的数据事实 | 3 | `scripts/profile_data.py`, `docs/DATA_PROFILE.md`, `docs/QUESTIONS.md` |  | audit II | Claude | 已完成（待复核） | commit tagged `[F63]` |
 | F64 | run_all.sh 里加入预检步骤；审计提出的不变量列入 A0b 并标明状态；暴露说明里限定措辞；对审计的回应 | process | `scripts/run_all.sh`, `docs/FEATURE_MATRIX.md`, `docs/reviews/response_audit_2026-12-03.md` | `test_invariants` | audit III | Claude | 已完成（待复核） | commit tagged `[F64]` |
+| F65 | 根据独立通读（RP1-RP17）修改报告：更正暴露说明、QLIKE 机制、各折冠军、严格窗口敏感性、措辞和过时状态；新增市场状态与开盘重叠的表 | 8 | `reports/report.md`, `scripts/regime_overlap.py`, `docs/reviews/codex_report_read_2026-12-03.md` |  | report | Claude | 已完成（待复核） | commit tagged `[F65]` |
 
 ---
 
