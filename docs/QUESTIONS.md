@@ -56,6 +56,7 @@ write the final choice and the reason in the Answer column.
 | D16 | Assets cover different periods, so the folds have uneven or empty training sets | per-asset folds on calendar months as in Table 1, skip an asset in a fold where it has no train data; or restrict to the common window from 2/1 | calendar-month folds as in Table 1; an asset with no training data in a fold is skipped for that fold. COIN has no data before 4/14, so it has no fold 1, no fold 2 training and is only a late member of the pooled set | Files are three batches: starts 1/4, 1/11, 2/1 (COIN 4/14); ends 7/13 to 8/13. The "July" test set is 8 to 21 trading days depending on the asset | | OPEN | |
 | D17 | Illiquid assets (TGP 61% and USX 45% of RTH minutes have no trade; ASML 13%, ABR 6%, UBS 6%) | keep all 17 and report by asset; or exclude TGP and USX from pooled training and report them separately | keep all 17, report per asset, and run one pooled sensitivity check without TGP and USX | Their RV is mostly zero returns, which can distort pooled models and averages | | OPEN | |
 | D18 | Rolling windows at the open | partial windows (bars so far); full windows only (NaN until the window is full); skip the first W minutes | partial windows, with past RV rescaled to a full-window scale and `mso` (minutes since open) as a feature | Dropping the first 30 minutes loses 8% of the day, which is the most volatile part | | WIP | Implemented in `features.py`; change here if the team prefers another choice |
+| D19 | Time-of-day volume baseline: causal expanding mean over prior days (updates through validation days) vs frozen on the fold's fit rows | frozen on fit rows (strict reading of the train-only rule) | frozen on the fold's fit rows (`prep.FoldPrep`) | The causal version has no future information but is refit on validation days (review R2) | | WIP | Changed after the review; the causal version is dropped from the model inputs |
 
 ---
 
@@ -113,6 +114,8 @@ time slot. A team of 5 does not need to send the roster email.
 | I4 | Is there a grading rubric? | Prioritize the work | OPEN, not yet asked |
 | I5 | Should the report state each member's contribution? | The announcement requires a substantial part per member | OPEN, not yet asked |
 | I6 | The 17 files cover different periods (starts 1/4, 1/11, 2/1, COIN 4/14; ends 7/13 to 8/13), so the July test set is 8 to 21 days depending on the asset. Is that intended, and should we use calendar months as in Table 1? | See X1, D2, D16 | OPEN, all 17 files now checked, ready to ask |
+| I7 | Disclose to the instructor that, before the July freeze, the team saw per-asset shares of exactly-zero volatility targets and of retained rows computed over all dates including July and August (no forecasts, no July model scores)? | Review R3; honesty about the holdout | OPEN, the team decides |
+| I8 | Do quote bars stamped with seconds (for example 09:30:01) belong to their enclosing minute? | Review R6; NIO and TGP | OPEN, ask or state as an assumption |
 
 Draft Ed post for I1 to I5 (choose Question, Public; search Ed for "project" first):
 
