@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from intraday import config, evaluation as ev
 
@@ -138,3 +139,53 @@ def test_a_missing_market_value_has_a_missing_regime_not_regime_two():
     long = pd.DataFrame({"lrv_30": [np.log(0.001), np.log(0.01), np.log(0.02), np.nan]}, index=idx)
     r = ev.market_regime(long, np.array([True, True, True, False]))
     assert np.isnan(r.iloc[3])
+
+
+def _pair(n=40, seed=0):
+    a = frame(n, seed)
+    b = a.copy()
+    b["pred"] = b["pred"] + 0.1
+    return a, b
+
+
+def test_common_predictions_requires_identical_finite_rows_for_every_model():
+    """Review R16: a nonfinite prediction of ONE model must remove the row from ALL models."""
+    a, b = _pair()
+    b.iloc[3, b.columns.get_loc("pred")] = np.nan
+    ca, cb = ev.common_predictions([a, b])
+    assert len(ca) == len(cb) == len(a) - 1
+    assert ev.regression_metrics(ca)["n"] == ev.regression_metrics(cb)["n"]
+
+
+def test_common_predictions_rejects_frames_whose_references_differ_on_the_same_keys():
+    """Review R23: matching keys do not prove matching targets."""
+    a, b = _pair()
+    b["y"] = b["y"] + 5.0
+    with pytest.raises(ValueError, match="reference column 'y'"):
+        ev.common_predictions([a, b])
+    c, d = _pair()
+    d["gap"] = 1.0
+    c["gap"] = 0.0
+    with pytest.raises(ValueError, match="gap"):
+        ev.common_predictions([c, d])
+
+
+def test_common_predictions_duplicate_keys_and_empty_intersection():
+    a, b = _pair()
+    with pytest.raises(ValueError, match="duplicate"):
+        ev.common_predictions([pd.concat([a, a.iloc[:1]]), b])
+    x = a.iloc[:10]
+    y = a.iloc[20:30]
+    cx, cy = ev.common_predictions([x, y])
+    assert len(cx) == len(cy) == 0
+
+
+def test_the_order_of_rows_does_not_change_tied_score_metrics():
+    """Review R23: with tied scores the 10% budget picks rows by order; one canonical order makes it reproducible."""
+    idx = pd.date_range("2021-03-01 09:30", periods=10, freq="1min", tz=config.TIMEZONE)
+    a = pd.DataFrame({"asset": "A", "y": [1.0] + [0.0] * 9, "pred": 0.5, "base": 0.0, "rv": 0.01, "mso": 0.0}, index=idx)
+    b = a.copy()
+    shuffled = a.iloc[np.random.default_rng(3).permutation(10)]
+    m1 = ev.classification_metrics(ev.common_predictions([a, b])[0])
+    m2 = ev.classification_metrics(ev.common_predictions([shuffled, b])[0])
+    assert m1["recall_at_flag"] == m2["recall_at_flag"] and m1["precision_at_flag"] == m2["precision_at_flag"]

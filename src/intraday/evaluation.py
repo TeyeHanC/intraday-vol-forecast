@@ -29,6 +29,50 @@ VAR_FLOOR = 1e-12     # floor on variances inside QLIKE (a variance of 1e-12 is 
 
 
 # ---------------------------------------------------------------------------
+# comparing models: one shared definition of "the same rows" (review R16, R23)
+
+REFERENCE_COLUMNS = ("y", "rv", "base", "mso", "gap", "full")   # must be identical across models on shared rows
+FINITE_COLUMNS = ("pred", "base", "y", "rv")
+
+
+def _keys(f: pd.DataFrame) -> pd.MultiIndex:
+    return pd.MultiIndex.from_arrays([f.index, f["asset"].astype(str)])
+
+
+def common_predictions(frames: list[pd.DataFrame], tol: float = 1e-6) -> list[pd.DataFrame]:
+    """Cut prediction frames to the (time, asset) rows that EVERY frame predicted with finite values in every frame,
+    in one canonical order, and verify that the reference columns (target, realized volatility, baseline, minutes since open,
+    gap flags) are the same in all frames on those rows.
+
+    Raises ValueError for a duplicate key or for reference columns that differ between frames (the keys can match while the
+    saved targets or baselines do not). Returns frames with zero rows when nothing is shared."""
+    keys = [_keys(f) for f in frames]
+    for k in keys:
+        if not k.is_unique:
+            raise ValueError("duplicate (time, asset) key in a prediction frame")
+    inter = keys[0]
+    for k in keys[1:]:
+        inter = inter.intersection(k)
+    good = None
+    for f, k in zip(frames, keys):
+        cols = [c for c in FINITE_COLUMNS if c in f]
+        fin = pd.Series(np.isfinite(f[cols].to_numpy(dtype=float)).all(axis=1), index=k)
+        fin = fin[fin.index.isin(inter)]
+        good = fin if good is None else (good & fin.reindex(good.index))
+    good_keys = good.index[good.to_numpy()]
+    out = []
+    for f, k in zip(frames, keys):
+        g = f[k.isin(good_keys)]
+        out.append(g.iloc[_keys(g).argsort()])                  # canonical order: time, then asset
+    for c in REFERENCE_COLUMNS:
+        present = [f for f in out if c in f]
+        for other in present[1:]:
+            if not np.allclose(present[0][c].to_numpy(dtype=float), other[c].to_numpy(dtype=float), rtol=tol, atol=tol, equal_nan=True):
+                raise ValueError(f"reference column {c!r} differs between the compared prediction frames")
+    return out
+
+
+# ---------------------------------------------------------------------------
 # regression
 
 def qlike(rv: np.ndarray, log_pred: np.ndarray, eps: float = config.EPS) -> float:

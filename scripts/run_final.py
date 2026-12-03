@@ -76,34 +76,30 @@ def score_horizon(long, fold, h: int, c: dict, gap: int | None = None):
     regime = ev.market_regime(long, train & dataset.valid_rows(long, h).to_numpy())
     rows, slices, frames, infos_all = [], {}, {}, {}
 
-    def common_rows(a, b):
-        ka, kb = pd.MultiIndex.from_arrays([a.index, a["asset"]]), pd.MultiIndex.from_arrays([b.index, b["asset"]])
-        return a[ka.isin(kb)], b[kb.isin(ka)]
-
     fs = c.get("feature_set", "ALL")
     base, _ = pipelines.run_fold(long, fold, h, "baseline", "pooled", gap=gap)
     pred, infos = pipelines.run_fold(long, fold, h, c["model"], c["pipeline"], feature_set=fs, gap=gap)
-    pred_c, base_c = common_rows(pred, base)
+    pred_c, base_c = ev.common_predictions([pred, base])
     name = f"{c['model']} {c['pipeline']}"
     for label, f in (("baseline", base_c), (name, pred_c)):
         rows.append({"H": h, "task": "reg", "model": label, **ev.regression_metrics(f)})
         sliced = ev.add_slices(f, regime)
         for by in ("asset", "tod", "regime"):
             slices[(by, "reg", label)] = ev.slice_metrics(sliced, by).assign(H=h, task="reg", model=label).reset_index()
-    frames.update({f"reg_baseline_H{h}": base, f"reg_{c['model']}_{c['pipeline']}_H{h}": pred})
+    frames.update({f"reg_baseline_H{h}": base_c, f"reg_{c['model']}_{c['pipeline']}_H{h}": pred_c})
     infos_all[f"reg_H{h}"] = infos
 
     if "clf" in c:
         k = c["clf"]
         cb, _ = pipelines.run_fold(long, fold, h, "baseline", "pooled", task="clf", gap=gap)
         cp, cinfo = pipelines.run_fold(long, fold, h, k["model"], k["pipeline"], task="clf", feature_set=fs, gap=gap)
-        cp_c, cb_c = common_rows(cp, cb)
+        cp_c, cb_c = ev.common_predictions([cp, cb])
         for label, f, is_prob in (("baseline", cb_c, False), (f"{k['model']} {k['pipeline']}", cp_c, True)):
             rows.append({"H": h, "task": "clf", "model": label, **ev.classification_metrics(f, probability=is_prob)})
             sliced = ev.add_slices(f, regime)
             for by in ("asset", "tod", "regime"):
                 slices[(by, "clf", label)] = ev.slice_metrics(sliced, by, task="clf", probability=is_prob).assign(H=h, task="clf", model=label).reset_index()
-        frames.update({f"clf_baseline_H{h}": cb, f"clf_{k['model']}_{k['pipeline']}_H{h}": cp})
+        frames.update({f"clf_baseline_H{h}": cb_c, f"clf_{k['model']}_{k['pipeline']}_H{h}": cp_c})
         infos_all[f"clf_H{h}"] = cinfo
     return rows, slices, frames, infos_all
 

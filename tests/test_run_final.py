@@ -83,3 +83,31 @@ def test_score_horizon_slices_regression_and_classification_on_a_validation_styl
     assert reg[0]["n"] == reg[1]["n"]                                  # baseline and model scored on the same rows
     assert sum(slices[("asset", "reg", "baseline")]["n"]) == reg[0]["n"]
     assert "clf_logit_pooled_H15" in frames and "reg_ridge_pooled_H15" in frames
+
+
+def test_final_scorer_scores_baseline_and_model_on_the_same_rows_even_if_one_prediction_is_nonfinite(monkeypatch):
+    """Review R16: reproduce the defect on a validation-style fold with one nonfinite model prediction."""
+    import numpy as np
+    import pandas as pd
+
+    from intraday import config, dataset, pipelines, validation
+    from tests.test_features import make_grid
+
+    own = {a: dataset.build_own_from_grid(make_grid(14, seed=i, p_missing=0.03)) for i, a in enumerate("ABC")}
+    long = dataset.stack(dataset.attach_cross(own))
+    fold = validation.Fold("t", pd.Timestamp("2021-03-01", tz=config.TIMEZONE), pd.Timestamp("2021-03-11", tz=config.TIMEZONE),
+                           pd.Timestamp("2021-03-11", tz=config.TIMEZONE), pd.Timestamp("2021-03-20", tz=config.TIMEZONE))
+    real = pipelines.run_fold
+
+    def broken(long_, fold_, h, kind, pipe, **kw):
+        out, infos = real(long_, fold_, h, kind, pipe, **kw)
+        if kind != "baseline" and kw.get("task", "reg") == "reg":
+            out = out.copy()
+            out.iloc[5, out.columns.get_loc("pred")] = np.nan
+        return out, infos
+
+    monkeypatch.setattr(pipelines, "run_fold", broken)
+    rows, slices, frames, infos = rf.score_horizon(long, fold, 15, {"model": "ridge", "pipeline": "pooled"})
+    reg = {r["model"]: r for r in rows if r["task"] == "reg"}
+    assert reg["baseline"]["n"] == reg["ridge pooled"]["n"]
+    assert len(frames["reg_baseline_H15"]) == len(frames["reg_ridge_pooled_H15"]) == reg["ridge pooled"]["n"]    # the saved frames are the compared ones

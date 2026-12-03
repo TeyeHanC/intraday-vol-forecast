@@ -64,20 +64,8 @@ def load_all() -> dict[runs.RunSpec, pd.DataFrame]:
 
 
 def common(frames: list[pd.DataFrame]) -> list[pd.DataFrame]:
-    """Cut every frame to the (time, asset) rows all of them predicted and that are finite in all of them.
-    A duplicate key is an error (review R4)."""
-    keys = [_key(f) for f in frames]
-    for k in keys:
-        if not k.is_unique:
-            raise ValueError("duplicate (time, asset) key in a prediction frame")
-    inter = functools.reduce(lambda a, b: a.intersection(b), keys)
-    good = None
-    for f, k in zip(frames, keys):
-        fin = pd.Series(np.isfinite(f[["pred", "base", "y", "rv"]].to_numpy(dtype=float)).all(axis=1), index=k)
-        fin = fin[fin.index.isin(inter)]
-        good = fin if good is None else (good & fin.reindex(good.index))
-    good_keys = good.index[good.to_numpy()]
-    return [f[k.isin(good_keys)] for f, k in zip(frames, keys)]
+    """Shared definition of the rows every compared run predicted (evaluation.common_predictions)."""
+    return ev.common_predictions(frames)
 
 
 def expected_specs(select) -> set[runs.RunSpec]:
@@ -106,9 +94,18 @@ def group_common(all_runs, select, group_by=("horizon",), expected=None) -> dict
         for s in required:
             by_fold.setdefault(s.fold, []).append(s)
         per_run: dict[tuple, list] = {}
-        for fold, ss in by_fold.items():
-            for s, f in zip(ss, common([all_runs[s] for s in ss])):
+        empty = False
+        for fold, ss in sorted(by_fold.items()):
+            ss = sorted(ss, key=lambda r: r.name)
+            aligned = common([all_runs[s] for s in ss])
+            if len(aligned[0]) == 0:
+                print(f"skipping comparison {dict(zip(group_by, g))}: no common rows in {fold}")
+                empty = True
+                break
+            for s, f in zip(ss, aligned):
                 per_run.setdefault((s.exp, s.task, s.model, s.pipeline, s.feature_set, s.horizon), []).append(f.assign(fold=fold))
+        if empty:
+            continue
         out[g] = [(runs.RunSpec(*k, "all"), pd.concat(v)) for k, v in sorted(per_run.items())]
     return out
 
