@@ -217,4 +217,12 @@ build tables and figures (`scripts/make_tables.py`), and, once, the final test (
 
 ## 11. Team and contributions
 
-To be filled by the team: each member's name, UNI and the capabilities (F-ids in `docs/FEATURE_MATRIX.md`) they own and can explain in the review.
+Team of five (Columbia IEOR E4525). The capabilities column is to be filled by each member with the F-ids in `docs/FEATURE_MATRIX.md` that they own, can explain and defend in the review; nothing is pre-filled on anyone's behalf.
+
+| member | UNI | capabilities (F-ids) they own and can explain |
+|---|---|---|
+| Zitian (Teddy) Chen | zc2949 | *to be filled* |
+| David Guo | zg2626 | *to be filled* |
+| Yang Dai | yd2915 | *to be filled* |
+| Bowen Wang | bw2953 | *to be filled* |
+| Hancen Fan | hf2553 | *to be filled* |
