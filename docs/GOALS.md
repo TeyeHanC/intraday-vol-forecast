@@ -21,7 +21,7 @@ Last updated: 2026-12-02.
 | M0 | Repo, config, environment, question matrix | 12/2 | | DONE |
 | M1 | Parse all 17 CSVs, merge trade/bid/ask, restrict to regular trading hours, data profile | 12/3 | | DONE 12/2 |
 | M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | DONE 12/2 |
-| M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | | OPEN |
+| M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | Claude | DONE 12/2 (needs review) |
 | M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | | OPEN |
 | M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | | OPEN |
 | M6 | Report draft with tables, figures, concept explanations | 12/6 | | OPEN |
@@ -42,16 +42,16 @@ changes here as modules land.
 | 3 | Merge by asset and timestamp (not by row) | `io.py` | DONE |
 | 3 | Remove duplicates, diagnose missing minutes | `io.py`, `scripts/profile_data.py`, `docs/DATA_PROFILE.md` | DONE |
 | 3 | Check bid does not systematically exceed ask | `scripts/profile_data.py` | DONE |
-| 3 | Features use information at or before t | `features.py`, `tests/test_validation.py` | WIP (target and fold leakage tests done; feature tests pending) |
+| 3 | Features use information at or before t | `features.py`, `cross_asset.py`, `tests/test_features.py`, `test_cross_asset.py`, `test_dataset.py` | DONE (needs review) |
 | 3 | Drop targets crossing close or non-trading gaps | `targets.py` | DONE |
 | 2 | Target log(RV + eps) for H = 5, 15, 30 | `targets.py` | DONE |
 | 2 | Top-decile label (secondary task) | `targets.py` (threshold fit on train only) | DONE |
-| 4.1 | Past log returns and RV over 1, 5, 15, 30 min | `features.py` | OPEN |
-| 4.1 | Rolling high-low range, distance from highs and lows, vol ratios | `features.py` | OPEN |
-| 4.2 | Volume, value, ticks; rolling totals and averages; acceleration; time-of-day standardized volume | `features.py` | OPEN |
-| 4.3 | Relative spread, spread changes, rolling spread stats, midpoint returns, bid/ask imbalance | `features.py` | OPEN |
-| 4.4 | Minutes since open, day of week, flexible time-of-day variables | `features.py` | OPEN |
-| 4.4 | Cross-asset mean return and RV of the other 16 assets | `features.py` | OPEN |
+| 4.1 | Past log returns and RV over 1, 5, 15, 30 min | `features.py` | DONE (needs review) |
+| 4.1 | Rolling high-low range, distance from highs and lows, vol ratios | `features.py` | DONE (needs review) |
+| 4.2 | Volume, value, ticks; rolling totals and averages; acceleration; time-of-day standardized volume | `features.py` | DONE (needs review) |
+| 4.3 | Relative spread, spread changes, rolling spread stats, midpoint returns, bid/ask imbalance | `features.py` | DONE (needs review) |
+| 4.4 | Minutes since open, day of week, flexible time-of-day variables | `features.py` | DONE (needs review) |
+| 4.4 | Cross-asset mean return and RV of the other 16 assets | `features.py` | DONE (needs review) |
 | 5 | Historical-volatility baseline | `models.py` | OPEN |
 | 5 | Ridge and Lasso, hyperparameters chosen within fold | `models.py` | OPEN |
 | 5 | XGBoost | `models.py` | OPEN |
@@ -88,3 +88,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 | 2026-12-02 | Created. Goals set from the project description and the instructor's announcement (reviews 12/8–12/11, report and code uploaded before the review). |
 | 2026-12-02 | M1 and M2 done. Profiling all 17 files changed the plan: (1) the files cover different periods (COIN only from 4/14, July test set is 8 to 21 days), see QUESTIONS D16 and I6; (2) illiquid assets TGP and USX would lose almost every sample if gaps were dropped, so the default for missing minutes is now carry-forward (D8); (3) TGP and USX need a sensitivity check (D17). Next: M3 features. |
 | 2026-12-02 | Added FEATURE_MATRIX.md (capability matrix, predictor-group matrix, experiment grid) after the team asked for a feature matrix. |
+| 2026-12-02 | M3 done (F11-F17), marked needs review. Data set built for 17 assets (93 own + 5 cross predictors). Finding: at H=5 the target is exactly log(eps) for 21% of TGP and 11% of USX rows (D3). New decision D18 (partial windows at the open). |

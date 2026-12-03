@@ -33,8 +33,8 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | Claude | DONE (needs review) | commit tagged `[F13]` |
 | F14 | Calendar and time-of-day predictors | 4.4 | `features.calendar` | index -> columns | | RQ4 | Claude | DONE (needs review) | commit tagged `[F14]` |
 | F15 | Cross-asset predictors (mean of the other 16) | 4.4 | `features.cross_asset` | all grids -> columns | | RQ1, RQ3 | Claude | DONE (needs review) | commit tagged `[F15]` |
-| F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | Claude | WIP |  |
-| F17 | Leakage test for every feature (value at t unchanged if data after t is edited) | 3 | `tests/test_features_leakage.py` | | itself | all | Claude | WIP |  |
+| F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | Claude | DONE (needs review) | commit tagged `[F16]` |
+| F17 | Leakage test for every feature (value at t unchanged if data after t is edited) | 3 | `test_features.py`, `test_cross_asset.py`, `test_dataset.py` | | itself | all | Claude | DONE (needs review) | commit tagged `[F17]` |
 | F18 | Historical-volatility baseline | 5 | `models.HistoricalVol` | past RV -> forecast | | RQ1 | | OPEN |  |
 | F19 | Ridge and Lasso, alpha chosen inside the fold | 5 | `models.make_linear` | X, y -> model | | RQ1, RQ7 | | OPEN |  |
 | F20 | XGBoost regressor, tuned inside the fold | 5 | `models.make_xgb` | X, y -> model | | RQ1, RQ7 | | OPEN |  |

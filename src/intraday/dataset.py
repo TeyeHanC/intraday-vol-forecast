@@ -1,0 +1,89 @@
+"""Assemble the modelling data set: own predictors + cross-asset predictors + targets, per asset.
+
+    build_own_from_grid(grid)   own predictors and targets from one asset's RTH grid
+    load_own(assets)            the same for every asset, cached under data/processed/
+    attach_cross(own, exclude)  add the cross-asset predictors (recomputed when a pool is changed)
+    stack(frames)               one long frame with an ``asset`` column
+    ablation_columns(frame, s)  predictor columns for the feature sets of experiment E2
+
+Row timing: a row at ``t`` holds predictors from bars ``<= t`` and targets from bars ``t+1 .. t+H``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import config, cross_asset, features, io, targets
+
+TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}")]
+
+# Feature sets for the ablation experiment E2 (docs/FEATURE_MATRIX.md section B).
+ABLATION_SETS = {
+    "T": ("price_vol", "activity", "calendar"),
+    "TQ": ("price_vol", "activity", "calendar", "quote"),
+    "TQC": ("price_vol", "activity", "calendar", "quote", "cross"),
+}
+ABLATION_SETS["ALL"] = ABLATION_SETS["TQC"]
+
+
+def build_own_from_grid(grid: pd.DataFrame, horizons=config.HORIZONS) -> pd.DataFrame:
+    """Own-asset predictors (float32) and targets for one asset."""
+    feats = features.build_asset_features(grid)
+    tg = targets.build_targets(grid, horizons=horizons).drop(columns=["ret_1"])   # ret_1 is already a predictor
+    return pd.concat([feats, tg.astype("float64")], axis=1)
+
+
+def load_own(assets=config.ASSETS, raw_dir: Path | None = None, cache: bool = True) -> dict[str, pd.DataFrame]:
+    """Own predictors and targets for each asset, cached as parquet."""
+    out = {}
+    for a in assets:
+        path = config.PROCESSED_DIR / f"own_{a}.parquet"
+        if cache and path.exists() and raw_dir is None:
+            out[a] = pd.read_parquet(path)
+            continue
+        grid, _ = io.load_asset(a, raw_dir)
+        f = build_own_from_grid(grid)
+        if cache and raw_dir is None:
+            config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+            f.to_parquet(path)
+        out[a] = f
+    return out
+
+
+def attach_cross(own: dict[str, pd.DataFrame], exclude=frozenset()) -> dict[str, pd.DataFrame]:
+    """Full frames: own predictors + cross-asset predictors + targets."""
+    cross = cross_asset.cross_asset_features(own, exclude=exclude)
+    return {a: pd.concat([own[a].drop(columns=list(cross[a].columns), errors="ignore"), cross[a]], axis=1) for a in own}
+
+
+def stack(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """One long frame (index = time, may repeat across assets) with an ``asset`` category column."""
+    parts = []
+    for a, f in frames.items():
+        g = f.copy()
+        g["asset"] = a
+        parts.append(g)
+    out = pd.concat(parts, axis=0)
+    out["asset"] = pd.Categorical(out["asset"], categories=list(frames))
+    return out
+
+
+def predictor_columns(frame: pd.DataFrame) -> list[str]:
+    return [c for c in frame.columns if c not in TARGET_COLS and c != "asset"]
+
+
+def ablation_columns(frame: pd.DataFrame, feature_set: str = "ALL") -> list[str]:
+    groups = features.feature_groups(predictor_columns(frame))
+    cols: list[str] = []
+    for g in ABLATION_SETS[feature_set]:
+        cols += groups[g]
+    return cols
+
+
+def valid_rows(frame: pd.DataFrame, horizon: int) -> pd.Series:
+    """Rows that can be scored for horizon H: the target exists and the baseline (past RV over the
+    last H minutes) exists. Using one mask for every model keeps comparisons on the same rows."""
+    return frame[f"y_{horizon}"].notna() & frame[f"lrv_{horizon}"].notna()
