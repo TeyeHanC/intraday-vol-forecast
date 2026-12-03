@@ -120,3 +120,15 @@ def test_build_targets_columns():
     # and only the last 15 bars have no full window.
     assert out["y_15"].notna().sum() == 60 - 15
     assert out["y_15"].iloc[-15:].isna().all()
+
+
+def test_no_label_reaches_into_minutes_outside_the_session():
+    idx = _day("2021-01-04", 30)
+    price = pd.Series(100 + np.sin(np.arange(30)), index=idx)
+    price.iloc[25:] = np.nan                       # file ends after bar 24
+    grid = pd.DataFrame({"t_close": price, "in_session": [True] * 25 + [False] * 5})
+    filled = targets.build_targets(grid, horizons=(5,))
+    assert filled["y_5"].iloc[:20].notna().all()
+    assert filled["y_5"].iloc[20:].isna().all()    # windows 21..25 and beyond reach past the last bar
+    no_flag = targets.build_targets(grid.drop(columns="in_session"), horizons=(5,))
+    assert no_flag["y_5"].iloc[20:25].notna().all()    # without the flag, carry-forward would invent zero returns

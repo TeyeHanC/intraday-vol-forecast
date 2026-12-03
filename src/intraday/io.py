@@ -43,12 +43,12 @@ def parse_timestamps(values: pd.Series) -> pd.Series:
     if iso.any():
         out[iso] = pd.to_datetime(s[iso], errors="coerce", format="ISO8601")
     if us.any():
-        parsed = pd.to_datetime(s[us], errors="coerce", format="%m/%d/%y %H:%M")
-        retry = parsed.isna()
-        if retry.any():
-            parsed[retry] = pd.to_datetime(
-                s[us][retry], errors="coerce", format="%m/%d/%Y %H:%M"
-            )
+        parsed = pd.Series(pd.NaT, index=s[us].index, dtype="datetime64[ns]")
+        for fmt in ("%m/%d/%y %H:%M", "%m/%d/%Y %H:%M", "%m/%d/%y %H:%M:%S", "%m/%d/%Y %H:%M:%S"):
+            todo = parsed.isna()
+            if not todo.any():
+                break
+            parsed[todo] = pd.to_datetime(s[us][todo], errors="coerce", format=fmt)
         out[us] = parsed
     return out
 
@@ -78,12 +78,18 @@ def read_blocks(path: str | Path) -> dict[str, pd.DataFrame]:
         part = part[part["date"].notna()]
         for col in NUMERIC_FIELDS:
             part[col] = pd.to_numeric(part[col], errors="coerce")
+        # Some quote bars are stamped with seconds (09:30:01). A bar belongs to the minute that contains it,
+        # so floor to the minute; otherwise exact-minute alignment silently drops it (review R6).
+        minute = part["date"].dt.floor("min")
+        n_off_minute = int((part["date"] != minute).sum())
+        part["date"] = minute
         part = part.sort_values("date", kind="stable")
         n_before = len(part)
-        part = part.drop_duplicates(subset="date", keep="last")
+        part = part.drop_duplicates(subset="date", keep="last")     # exact duplicates and two bars in one minute
         part = part.set_index("date")
         part.index.name = "time"
         part.attrs["n_duplicates"] = n_before - len(part)
+        part.attrs["n_off_minute"] = n_off_minute
         blocks[name] = part
     return blocks
 
@@ -157,6 +163,13 @@ def to_rth_grid(merged: pd.DataFrame) -> pd.DataFrame:
     out = rth.reindex(grid)
     out["asset"] = merged["asset"].iloc[0] if len(merged) else None
     out["trade_missing"] = out["t_close"].isna()
+    # A file can end before the close (TSLA stops at 15:49 on its last day). Minutes after the last observed
+    # trade bar are missing data, not minutes without trades, so they are outside the session and no price
+    # may be carried into them (review R7).
+    last_obs = merged["t_close"].last_valid_index()
+    out["in_session"] = True
+    if last_obs is not None:
+        out.loc[(out.index.normalize() == last_obs.normalize()) & (out.index > last_obs), "in_session"] = False
     out.index.name = "time"
     return out
 
@@ -192,6 +205,9 @@ def diagnostics(blocks, merged, grid, asset: str) -> dict:
         "n_missing_trade_minutes": int(grid["trade_missing"].sum()),
         "pct_missing_trade": float(grid["trade_missing"].mean()) if len(grid) else np.nan,
         "n_zero_volume_trade": int((grid["t_volume"] == 0).sum()),
+        "n_off_minute_bid": int(blocks["bid"].attrs.get("n_off_minute", 0)),
+        "n_off_minute_ask": int(blocks["ask"].attrs.get("n_off_minute", 0)),
+        "n_out_of_session": int((~grid["in_session"]).sum()),
         "pct_bid_gt_ask": float(crossed),
         "pct_no_bid_rth": float(grid["b_close"].isna().mean()) if len(grid) else np.nan,
         "pct_no_ask_rth": float(grid["a_close"].isna().mean()) if len(grid) else np.nan,

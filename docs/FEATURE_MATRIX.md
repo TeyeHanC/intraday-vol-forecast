@@ -20,17 +20,17 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 |----|------------|--------------|-------------------|-----------------|-------|--------|-------|--------|---|
 | F01 | Parse trade, bid, ask blocks separately by column position | 3 | `io.read_blocks` | raw CSV -> 3 frames | `test_io` | all | | DONE | 549e36b |
 | F02 | Parse both timestamp formats, drop duplicates | 3 | `io.parse_timestamps` | strings -> datetimes | `test_io` | all | | DONE | 549e36b |
-| F03 | Merge blocks on timestamp, Eastern time zone | 3 | `io.merge_blocks` | 3 frames -> 1 frame | `test_io` | all | | WIP (review fixes) | 549e36b |
-| F04 | RTH minute grid, explicit missing minutes | 3 | `io.to_rth_grid`, `io.load_asset` | merged -> grid per asset | `test_io` | all | | WIP (review fixes) | 549e36b |
+| F03 | Merge blocks on timestamp, Eastern time zone | 3 | `io.merge_blocks` | 3 frames -> 1 frame | `test_io` | all | | DONE (needs review) | 549e36b |
+| F04 | RTH minute grid, explicit missing minutes | 3 | `io.to_rth_grid`, `io.load_asset` | merged -> grid per asset | `test_io` | all | | DONE (needs review) | 549e36b |
 | F05 | Data profile for the 17 files | 3 | `scripts/profile_data.py` | raw -> `DATA_PROFILE.md` | run on real data | D8, D16, D17 | | DONE | d7eb526 |
-| F06 | One-minute log return, future RV, log RV target | 2 | `targets.build_targets` | grid -> ret_1, rv_H, y_H | `test_targets`, `test_validation` | RQ1-RQ4 | | WIP (review fixes) | 47d52df |
-| F07 | Gap policy (carry last price forward inside a day) | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | price -> price | `test_targets` | D8 | | WIP (review fixes) | d7eb526 |
+| F06 | One-minute log return, future RV, log RV target | 2 | `targets.build_targets` | grid -> ret_1, rv_H, y_H | `test_targets`, `test_validation` | RQ1-RQ4 | | DONE (needs review) | 47d52df |
+| F07 | Gap policy (carry last price forward inside a day) | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | price -> price | `test_targets` | D8 | | DONE (needs review) | d7eb526 |
 | F08 | Top-decile label with train-only threshold | 2 | `targets.top_decile_threshold`, `high_vol_label` | rv -> 0/1 | `test_targets` | RQ5 | | DONE | 47d52df |
 | F09 | Walk-forward folds with gap at least H | 6 | `validation.make_folds`, `final_fold`, `split_masks` | times -> train/val masks | `test_validation` | all | | DONE | 47d52df |
 | F10 | Leave-one-asset-out generator | 6 | `validation.leave_one_asset_out` | assets -> (train set, held out) | `test_validation` | RQ3 | | DONE | 47d52df |
 | F11 | Price and volatility predictors | 4.1 | `features.price_vol` | grid -> columns | | RQ1, RQ2 | Claude | DONE (needs review) | commit tagged `[F11]` |
 | F12 | Trading-activity predictors | 4.2 | `features.activity` | grid -> columns | | RQ1, RQ2 | Claude | WIP (review fixes) | commit tagged `[F12]` |
-| F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | Claude | WIP (review fixes) | commit tagged `[F13]` |
+| F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | Claude | DONE (needs review) | commit tagged `[F13]` |
 | F14 | Calendar and time-of-day predictors | 4.4 | `features.calendar` | index -> columns | | RQ4 | Claude | DONE (needs review) | commit tagged `[F14]` |
 | F15 | Cross-asset predictors (mean of the other 16) | 4.4 | `features.cross_asset` | all grids -> columns | | RQ1, RQ3 | Claude | DONE (needs review) | commit tagged `[F15]` |
 | F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | Claude | WIP (review fixes) | commit tagged `[F16]` |
@@ -54,7 +54,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F34 | Team workflow: contributing guide, PR template, commit template, progress summary from the matrix and `[F##]` tags | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | matrix + git log -> `docs/PROGRESS.md` | `test_matrix_status` | summarizing work | | DONE | commit tagged `[F34]` |
 | F35 | Chinese version of the feature matrix (status columns generated from this file) and Chinese work steps | all | `scripts/sync_zh_matrix.py`, `docs/zh/`, `docs/FEATURE_MATRIX.zh.md`, `CONTRIBUTING.zh.md` | this matrix -> `docs/FEATURE_MATRIX.zh.md` | `test_zh_matrix_sync` | team usability | | DONE | commit tagged `[F35]` |
 | F36 | Development vs final data stage (July is never loaded for validation work); cache and run identity include a data and code version | 6 | `config.DEVELOPMENT_END`, `io.load_asset(end_before=)`, `dataset.load_own(stage=)`, `runs` version | stage + version -> cache and run files | `test_stage_and_version` | R3, R12 | Claude | WIP | |
-| F37 | Raw data fixes: floor second-offset quote bars to their minute; minutes after a file's last observed bar are outside the session | 3 | `io.read_blocks`, `io.to_rth_grid`, `targets.build_targets` | raw CSV -> grid with `in_session` | `test_io`, `test_targets` | R6, R7 | Claude | WIP | |
+| F37 | Raw data fixes: floor second-offset quote bars to their minute; minutes after a file's last observed bar are outside the session | 3 | `io.read_blocks`, `io.to_rth_grid`, `targets.build_targets` | raw CSV -> grid with `in_session` | `test_io`, `test_targets` | R6, R7 | Claude | DONE (needs review) | commit tagged `[F37]` |
 | F38 | Fold-fitted preparation: time-of-day volume baseline, per-asset normalization and class thresholds fitted on the fit rows only, including inside the inner tuning split | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | train rows -> transformed X, labels | `test_prep`, `test_pipelines` | R1, R2 | Claude | WIP | |
 | F39 | Model robustness: keep all-missing predictors, single-class classifier fallback, wider tuning grids, use the picked tree count | 5 | `models.py` |  | `test_models` | R8, R13 | Claude | WIP | |
 | F40 | Fair tables: complete comparison groups only, regime cut points from eligible training rows, classification slices, metric edge cases | 7 | `make_tables.py`, `evaluation.py` | runs -> tables | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | WIP | |

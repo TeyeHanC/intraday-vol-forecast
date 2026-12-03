@@ -66,3 +66,34 @@ def test_rth_grid_filters_and_marks_missing_minutes(tmp_path):
     assert diag["n_missing_trade_minutes"] == 387
     # pre-market and after-hours bid rows are gone
     assert grid["b_close"].notna().sum() == 1
+
+
+def test_quote_bars_stamped_with_seconds_join_their_minute(tmp_path):
+    trade = [("1/4/21 9:30", 100.0), ("1/4/21 9:31", 101.0)]
+    bid = [("1/4/21 9:30:01", 99.0), ("1/4/21 9:31:30", 100.0)]
+    ask = [("1/4/21 9:30:59", 101.0)]
+    write_raw_csv(tmp_path / "Q.csv", "Q", trade, bid, ask)
+    blocks = io.read_blocks(tmp_path / "Q.csv")
+    assert blocks["bid"].attrs["n_off_minute"] == 2 and blocks["ask"].attrs["n_off_minute"] == 1
+    grid, diag = io.load_asset("Q", tmp_path)
+    assert grid.loc[grid.index[0], "b_close"] == 99.0         # not lost at exact-minute reindexing
+    assert grid.loc[grid.index[1], "b_close"] == 100.0
+    assert grid.loc[grid.index[0], "a_close"] == 101.0
+    assert diag["n_off_minute_bid"] == 2
+
+
+def test_two_bars_in_one_minute_keep_the_last(tmp_path):
+    bid = [("1/4/21 9:30:05", 99.0), ("1/4/21 9:30:40", 98.0)]
+    write_raw_csv(tmp_path / "C.csv", "C", [("1/4/21 9:30", 100.0)], bid, [])
+    b = io.read_blocks(tmp_path / "C.csv")["bid"]
+    assert len(b) == 1 and b["close"].iloc[0] == 98.0 and b.attrs["n_duplicates"] == 1
+
+
+def test_minutes_after_the_last_observed_bar_are_outside_the_session(tmp_path):
+    day1 = [(f"3/1/21 {9 + (30 + k) // 60}:{(30 + k) % 60:02d}", 100.0 + k * 0.01) for k in range(390)]
+    day2 = [(f"3/2/21 {9 + (30 + k) // 60}:{(30 + k) % 60:02d}", 100.0 + k * 0.01) for k in range(380)]   # stops at 15:49
+    write_raw_csv(tmp_path / "T.csv", "T", day1 + day2, [], [])
+    grid, diag = io.load_asset("T", tmp_path)
+    assert grid["in_session"].iloc[: 390 + 380].all()
+    assert not grid["in_session"].iloc[390 + 380 :].any() and (~grid["in_session"]).sum() == 10
+    assert diag["n_out_of_session"] == 10

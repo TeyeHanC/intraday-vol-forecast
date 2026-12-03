@@ -95,6 +95,8 @@ def build_targets(
     price = grid[price_col]
     if fill_gaps:
         price = fill_price_within_day(price)
+    if "in_session" in grid:
+        price = price.where(grid["in_session"])     # no price after a file's last observed bar (review R7)
     r = log_returns(price)
     out = pd.DataFrame({"ret_1": r}, index=grid.index)
     for h in horizons:
