@@ -29,7 +29,7 @@ What the profile showed, and what we did about it:
   set is therefore 8 to 21 trading days depending on the asset, and COIN has no training data in the first two folds. We keep calendar-month
   folds as specified. The per-asset pipeline skips an asset with fewer than 2,000 training rows in a fold; the pooled models still predict for such an asset (COIN in the first two folds, with a missing time-of-day baseline and no asset-specific statistics).
 - **Sparse trading.** Some names often have no trade in a minute: TGP 62% and USX 46% of regular-hours minutes, ASML 12%, ABR 7%, UBS 6%, the
-  rest under 2%. A minute with no trade bar means no trade happened, so we carry the last trade price forward within the day (a zero return).
+  rest under 2%. We treat a minute with no trade bar as a minute without a trade and carry the last trade price forward within the day (a zero return). This is an assumption: the export cannot prove that a missing bar means no trade, and it is the only reading under which the sparse names have usable targets. Targets exist only for minutes up to the last bar of a file.
   Dropping every window that touches a gap would have kept 0.02% of TGP, 0.8% of USX and 23 to 34% of ASML, ABR and UBS (decision D8). Minutes after the last bar of a file (TSLA stops at 15:49 on its last day) are missing data, not no-trade minutes, and are outside the session.
 - **Zero volatility.** When the price does not move for H minutes, RV is exactly 0 and the target is log(eps). At H = 5 this is 21% of TGP and
   11% of USX target rows (1% of UBS); at H = 30 it is essentially zero (decision D3, `docs/DATASET_PROFILE.md`).
@@ -49,7 +49,7 @@ Predictors (98 per row: 97 computed from the bars, plus the time-of-day volume b
 | Group | Contents |
 |---|---|
 | Price and volatility | log returns and log past RV over 1, 5, 15, 30 (RV also 60) minutes; rolling high-low range and distance from the high and low over 5-60 minutes; ratios of short to long volatility |
-| Trading activity | log volume, value and ticks (current, rolling sums over 5-60, means over 5 and 30), volume acceleration, volume relative to the asset's usual level at that time of day (a baseline frozen on the fold's fit rows, decision D19), trade-gap flags |
+| Trading activity | log volume, value and ticks (current, rolling sums over 5-60, means over 5 and 30), volume acceleration, volume relative to the asset's usual level at that time of day (fitted per fold, decision D19: a training row uses the mean over strictly earlier training days of the same time bucket, a scored row uses the mean over all training days; a bucket needs at least 25 eligible rows, about five days, before it has a baseline), trade-gap flags |
 | Quotes and liquidity | relative spread in basis points, its change and rolling mean, standard deviation and maximum; midpoint returns and midpoint realized volatility; bid-versus-ask volume and tick imbalance; quote activity; quote age |
 | Calendar | minutes since the open, minutes to the close, harmonics of the time of day, day-of-week indicators |
 | Cross-asset | mean return and log of mean past RV of the other assets at the same minute, the target asset excluded |
@@ -71,7 +71,7 @@ assets, recomputes the cross-asset predictors without the held-out asset so that
 No random splits. Four expanding walk-forward folds (train Jan-Feb, validate Mar; Jan-Mar then Apr; Jan-Apr then May; Jan-May then Jun),
 with a gap of 30 minutes between the end of training and the start of validation (at least H for every horizon). Scaling, normalization,
 class thresholds and tuning are computed from training rows of each fold only. The final test (Jan-Jun train, July) is untouched until the
-end. Tests in `tests/` check that predictors do not move when later bars change, that predictions do not depend on validation targets,
+end: no July forecast or score has been computed, though the earlier all-dates profiles are disclosed in the holdout note in Section 2. Tests in `tests/` check that predictors do not move when later bars change, that predictions do not depend on validation targets,
 and that the held-out asset has no influence in leave-one-asset-out.
 
 All models are compared on **common rows**: for each horizon and fold, only the (time, asset) rows every compared model predicted.
@@ -92,7 +92,7 @@ All models are compared on **common rows**: for each horizon and fold, only the 
   We use h = max(exp(prediction) - eps, 0)^2, and floor both variances at 1e-12.
 - **Rank correlation.** Spearman correlation between predicted and realized log volatility: the correlation of their ranks, so only the ordering matters.
 - **PR-AUC.** Area under the precision-recall curve (average precision) for the rare top-decile class. A model with no skill scores the share of positive rows, not 0.5.
-- **Recall among the highest-volatility intervals.** The share of true top-decile rows found when the 10% of rows with the highest score are flagged (we also report precision at that point).
+- **Recall among the highest-volatility intervals.** The share of true top-decile rows found when the 10% of rows with the highest score are flagged (we also report precision at that point). Scores that tie at the cut-off are ordered by time and then asset, a deterministic convention that favours early rows when a model predicts a constant.
 - **Calibration.** Whether predicted probabilities match observed frequencies: a reliability table over up to ten probability-quantile bins (identical probabilities stay in one bin), the expected calibration error (weighted mean gap) and the Brier score.
 - **Ridge and Lasso.** Both shrink coefficients; Ridge (L2 penalty) shrinks them smoothly, Lasso (L1) sets many exactly to zero and so selects predictors. The strength alpha is the key choice.
 - **XGBoost settings.** Number of trees; learning rate (shrinks each tree's contribution); maximum depth; minimum child weight (the minimum sum of second-derivative weights in a leaf, which for squared error is a minimum number of rows); row and column subsampling per tree; L2 (lambda) and L1 (alpha) penalties on leaf weights.
