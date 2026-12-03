@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 55 项，已完成 53 项，进行中 2 项，未开始 0 项。
+进度：共 57 项，已完成 54 项，进行中 3 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -78,6 +78,8 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F53 | 内容身份：原始文件哈希和依赖版本在每个进程里固定一次，运行元数据含预测文件校验和，汇总和扫描结果作为同一代发布 | 6 | `version.py`, `runs.py`, `make_tables.py`, `run_sweeps.py` | `test_stage_and_version` | R29, R30 | Claude | 已完成（待复核） | commit tagged `[F53]` |
 | F54 | 真实预测器边界上的集成测试（交给拟合函数的矩阵、离散参考字段、标记轮换被打断的情形） | 6, 7 | `tests/` | `test_pipelines`, `test_evaluation`, `test_run_final` | mutation survivors | Claude | 已完成（待复核） | commit tagged `[F54]` |
 | F55 | 记录剩余假设：冻结基线与历史基线、标记阈值处的并列规则、7 月暴露的措辞、缺失的一根 K 线不等于没有成交 | all | `reports/report.md`, `docs/` |  | R33 | Claude | 已完成（待复核） | commit tagged `[F55]` |
+| F56 | 数据早期暴露的说明：暴露了什么、影响了什么（对照 git 历史里最早的画像）、做了什么改变、哪些无法撤销，以及一份披露草稿 | 6 | `docs/HOLDOUT_STORY.md`, `reports/report.md` |  | I7 | Claude | 已完成（待复核） | commit tagged `[F56]` |
+| F57 | 最终运行的准备：在 6 月开发期数据上演练最终评分路径、冻结选择的建议，以及给独立执行者（Codex）的提示词 | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  | final July test | Claude | 进行中 |  |
 
 ---
 

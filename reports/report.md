@@ -36,7 +36,10 @@ What the profile showed, and what we did about it:
 - **Quote bars with seconds.** Some bid and ask bars are stamped with seconds (for example 09:30:01); they are assigned to their minute (ASML, ABR, UBS, NIO and TGP have hundreds each). Assuming that is the right reading is decision I8.
 - Bid above ask is essentially absent (at most 0.004% of minutes), and no trade bar has zero volume.
 
-**Holdout note.** The first data profiles were computed on all dates, including July and August, and two decisions (D3, D8) quoted their per-asset shares of exactly-zero targets and of retained rows. No forecast and no model score on July was ever computed. After the independent review, all profiles, features, runs and tables use bars before 2021-07-01 only (`config.DEVELOPMENT_END`), and the numbers in this report were recomputed that way; only `scripts/run_final.py` loads July.
+**Holdout note.** The first data profiles were computed on all dates, including July and, for six assets, early August. They gave per-asset coverage facts (the July test set has 8 to 21 trading days depending on the asset) and
+per-asset shares of exactly-zero targets and of retained rows, and two preprocessing decisions (D3, the constant eps; D8, carry-forward of minutes without a trade) cite those shares. No model was ever fit on July and no forecast or score on July was ever computed; the final script has not been run before this report.
+After an independent review pointed the problem out, every profile, feature, run and table was rebuilt from bars before 2021-07-01 only (`config.DEVELOPMENT_END`; the parser drops later rows before it counts anything), and only `scripts/run_final.py` loads July. Recomputed on that basis, the shares of exactly-zero targets differ from the all-dates profile by at most 0.001
+(for example TGP at H = 5: 20.9% against 20.8%) and the shares of retained rows by at most two percentage points, so neither decision depends on the exposed information. The exposure itself cannot be undone: the July result below is one evaluation on data that no model was fit on, made after the coverage facts and the zero-target shares of July were seen. `docs/HOLDOUT_STORY.md` has the full account.
 
 ## 3. Targets and predictors
 
@@ -173,7 +176,11 @@ Terms: the learning rate shrinks the contribution of each new tree; the minimum 
 
 ## 8. Final evaluation (July)
 
-Reserved. Filled only after the team freezes its choices (`reports/final_choice.json`) and runs `scripts/run_final.py --confirm-frozen` once.
+*Protocol.* The final test trains on January to June and scores July 2021, once, with the choices frozen in `reports/final_choice.json` before July is read: per horizon the model, pipeline and feature set (chosen from the validation results of Section 7), and the classifier. The script (`scripts/run_final.py`) refuses to run without `--confirm-frozen`, validates the frozen choice before it reserves anything,
+creates its own exclusive attempt file before it reads July, writes its outputs to its own folder and refuses an ordinary second run while any attempt file exists. The baseline is scored on exactly the same rows as the model; results are reported overall and by asset, time of day and market regime, with the same cautions as Section 7.
+The run is made by an independent runner who changes nothing after seeing the result.
+
+*Result.* Not yet available. This section is filled from `reports/results/final/<attempt>/final_metrics.csv` after the single run.
 
 ## 9. Decisions and limitations
 

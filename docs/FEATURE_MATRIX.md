@@ -73,6 +73,8 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F53 | Content identity: raw-file hashes and dependency versions pinned once per process, payload checksum in the run metadata, summary and sweep outputs published as one generation | 6 | `version.py`, `runs.py`, `make_tables.py`, `run_sweeps.py` |  | `test_stage_and_version` | R29, R30 | Claude | DONE (needs review) | commit tagged `[F53]` |
 | F54 | Integration tests at the real forecaster boundary (matrices handed to the fitter, discrete reference fields, interrupted marker rotation) | 6, 7 | `tests/` |  | `test_pipelines`, `test_evaluation`, `test_run_final` | mutation survivors | Claude | DONE (needs review) | commit tagged `[F54]` |
 | F55 | Documentation of the remaining assumptions: frozen versus historical baseline, tie policy at the flag cutoff, July exposure wording, missing bar is not proof of no trade | all | `reports/report.md`, `docs/` |  |  | R33 | Claude | DONE (needs review) | commit tagged `[F55]` |
+| F56 | Holdout story: what was exposed, what it influenced (checked against the first profile in git history), what changed, what cannot be undone, and a draft disclosure | 6 | `docs/HOLDOUT_STORY.md`, `reports/report.md` |  |  | I7 | Claude | DONE (needs review) | commit tagged `[F56]` |
+| F57 | Final-run readiness: rehearsal of the final scoring path on June development data, a frozen-choice proposal and a prompt for an independent runner (Codex) | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  |  | final July test | Claude | WIP (rehearsal running; the choice is not frozen yet) | |
 
 ---
 
