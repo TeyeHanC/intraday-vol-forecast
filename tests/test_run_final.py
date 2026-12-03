@@ -40,8 +40,10 @@ def test_refuses_a_second_run_unless_allowed(tmp_path):
 
 
 def test_the_final_test_was_never_run_by_accident():
-    assert not (ROOT / "reports" / "results" / "final").exists()
-    assert not (ROOT / "reports" / "final_choice.json").exists()
+    assert not (ROOT / "reports" / "results" / "final").exists()        # until the independent runner has done the one look
+    choice = ROOT / "reports" / "final_choice.json"
+    if choice.exists():                                                 # frozen on 2026-12-03 (D20): it must stay valid
+        rf.validate_frozen_choices(__import__("json").loads(choice.read_text()))
 
 
 def test_an_attempt_file_exists_before_anything_is_scored_and_blocks_a_repeat(tmp_path):

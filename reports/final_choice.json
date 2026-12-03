@@ -1,0 +1,29 @@
+{
+  "5": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  },
+  "15": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  },
+  "30": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  }
+}

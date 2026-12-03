@@ -34,8 +34,36 @@ Repo: `/Volumes/TeyeSSD2/intraday_vol` (branch `main`). Background: `README.md` 
    - anything that looks wrong (a metric that is NaN, an asset missing, a count far below the validation folds), WITHOUT trying to fix it.
 5. Stop. Leave all outputs in place. The team will commit them.
 
-## Frozen choice (the team pastes the exact content of `reports/final_choice.json` here before you start)
+## Frozen choice (the exact content of `reports/final_choice.json`, committed before this run; the run script reads the file itself)
 
 ```json
-FROZEN_CHOICE_JSON
+{
+  "5": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  },
+  "15": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  },
+  "30": {
+    "model": "xgb",
+    "pipeline": "pooled_ids",
+    "feature_set": "ALL",
+    "clf": {
+      "model": "xgb",
+      "pipeline": "pooled_ids"
+    }
+  }
+}
 ```
