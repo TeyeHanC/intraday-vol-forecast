@@ -1,0 +1,132 @@
+"""Evaluation metrics and slicing (project description, Section 7).
+
+Predictions are frames with columns ``asset``, ``y`` (target), ``pred``, ``base`` (historical-volatility
+forecast), ``rv`` (realized volatility), ``mso`` (minutes since open) and a time index.
+
+Regression (target y = log(RV + eps)):
+    mae, rmse            on log volatility
+    r2_oos               1 - SSE(model) / SSE(baseline), out of sample, relative to the historical-volatility baseline
+    qlike                on the variance scale (D15): with realized variance v = RV^2 and forecast h = (exp(pred) - eps)^2,
+                         QLIKE = mean( v/h - log(v/h) - 1 ). It is 0 for a perfect forecast and larger when h is too small
+                         than when it is too large by the same factor.
+    spearman             rank correlation between predicted log volatility and realized log volatility
+Classification (label = RV in the top decile of the asset's training distribution):
+    pr_auc               average precision
+    recall_at_flag_rate  share of true high-volatility rows found when the top ``rate`` of rows by score are flagged
+    calibration          reliability table in score quantile bins, expected calibration error and Brier score
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy.stats import spearmanr
+from sklearn.metrics import average_precision_score, roc_auc_score
+
+from . import config
+
+VAR_FLOOR = 1e-12     # floor on variances inside QLIKE (a variance of 1e-12 is RV = 1e-6)
+
+
+# ---------------------------------------------------------------------------
+# regression
+
+def qlike(rv: np.ndarray, log_pred: np.ndarray, eps: float = config.EPS) -> float:
+    """Mean QLIKE of the variance forecast implied by a log-RV forecast (D15)."""
+    v = np.maximum(np.asarray(rv, dtype="float64") ** 2, VAR_FLOOR)
+    h = np.maximum((np.exp(np.asarray(log_pred, dtype="float64")) - eps) ** 2, VAR_FLOOR)
+    r = v / h
+    return float(np.mean(r - np.log(r) - 1.0))
+
+
+def regression_metrics(df: pd.DataFrame) -> dict:
+    """Metrics for one set of predictions; the baseline's own errors are included for reference."""
+    y, p, b = df["y"].to_numpy(), df["pred"].to_numpy(), df["base"].to_numpy()
+    sse_m, sse_b = np.sum((y - p) ** 2), np.sum((y - b) ** 2)
+    rho = spearmanr(p, y).statistic if len(df) > 2 and np.std(p) > 0 else np.nan
+    return {
+        "n": int(len(df)),
+        "mae": float(np.mean(np.abs(y - p))),
+        "rmse": float(np.sqrt(np.mean((y - p) ** 2))),
+        "r2_oos": float(1.0 - sse_m / sse_b) if sse_b > 0 else np.nan,
+        "qlike": qlike(df["rv"].to_numpy(), p),
+        "spearman": float(rho),
+        "base_mae": float(np.mean(np.abs(y - b))),
+        "base_rmse": float(np.sqrt(np.mean((y - b) ** 2))),
+        "base_qlike": qlike(df["rv"].to_numpy(), b),
+    }
+
+
+# ---------------------------------------------------------------------------
+# classification
+
+def recall_at_flag_rate(y: np.ndarray, score: np.ndarray, rate: float = 0.10) -> tuple[float, float]:
+    """(recall, precision) when the ``rate`` share of rows with the highest score is flagged."""
+    n_flag = max(1, int(round(rate * len(y))))
+    order = np.argsort(-np.asarray(score), kind="stable")[:n_flag]
+    tp = float(np.sum(np.asarray(y)[order]))
+    pos = float(np.sum(y))
+    return (tp / pos if pos > 0 else np.nan), tp / n_flag
+
+
+def calibration_table(y: np.ndarray, prob: np.ndarray, bins: int = 10) -> pd.DataFrame:
+    """Reliability table: rows are quantile bins of the predicted probability."""
+    d = pd.DataFrame({"y": np.asarray(y, dtype=float), "p": np.asarray(prob, dtype=float)})
+    d["bin"] = pd.qcut(d["p"].rank(method="first"), bins, labels=False, duplicates="drop")
+    t = d.groupby("bin").agg(n=("y", "size"), mean_pred=("p", "mean"), observed=("y", "mean")).reset_index()
+    return t
+
+
+def classification_metrics(df: pd.DataFrame, probability: bool = True, flag_rate: float = 0.10) -> dict:
+    """PR-AUC, recall among high-volatility rows, calibration summary. ``probability=False`` for a score
+    that is not a probability (the baseline): calibration is then not reported."""
+    y, s = df["y"].to_numpy(), df["pred"].to_numpy()
+    out = {"n": int(len(df)), "pos_rate": float(np.mean(y))}
+    if len(np.unique(y)) < 2:
+        return {**out, "pr_auc": np.nan, "roc_auc": np.nan, "recall_at_flag": np.nan, "precision_at_flag": np.nan, "ece": np.nan, "brier": np.nan}
+    rec, prec = recall_at_flag_rate(y, s, flag_rate)
+    out.update(pr_auc=float(average_precision_score(y, s)), roc_auc=float(roc_auc_score(y, s)),
+               recall_at_flag=rec, precision_at_flag=prec)
+    if probability:
+        cal = calibration_table(y, s)
+        out["ece"] = float(np.sum(cal["n"] / cal["n"].sum() * np.abs(cal["mean_pred"] - cal["observed"])))
+        out["brier"] = float(np.mean((s - y) ** 2))
+    else:
+        out["ece"] = out["brier"] = np.nan
+    return out
+
+
+# ---------------------------------------------------------------------------
+# slicing
+
+def tod_bucket(mso: pd.Series, minutes: int = 30) -> pd.Series:
+    """Clock-time label of the start of the bucket: mso 0 is 09:30."""
+    start = 570 + (np.asarray(mso, dtype=int) // minutes) * minutes
+    return pd.Series([f"{m // 60:02d}:{m % 60:02d}" for m in start], index=mso.index)
+
+
+def market_regime(
+    long: pd.DataFrame, train_end: pd.Timestamp, column: str = "lrv_30", q: tuple[float, float] = (1 / 3, 2 / 3)
+) -> pd.Series:
+    """Market-volatility regime 0 (calm), 1, 2 (turbulent) for every timestamp (decision D6).
+
+    The market level is the mean of ``column`` over the assets present at that minute; the tercile cut points come
+    from timestamps before ``train_end`` only."""
+    mkt = long[column].groupby(level=0).mean()
+    lo, hi = mkt[mkt.index < train_end].quantile(list(q)).to_numpy()
+    return pd.Series(np.where(mkt < lo, 0, np.where(mkt < hi, 1, 2)), index=mkt.index, name="regime")
+
+
+def add_slices(preds: pd.DataFrame, regime: pd.Series | None = None) -> pd.DataFrame:
+    out = preds.copy()
+    out["tod"] = tod_bucket(out["mso"]).to_numpy()
+    if regime is not None:
+        out["regime"] = regime.reindex(out.index).to_numpy()
+    return out
+
+
+def slice_metrics(preds: pd.DataFrame, by: str, task: str = "reg", **kw) -> pd.DataFrame:
+    """Metrics for each value of the column ``by`` (asset, tod, regime, ...)."""
+    f = regression_metrics if task == "reg" else lambda d: classification_metrics(d, **kw)
+    rows = {k: f(g) for k, g in preds.groupby(by, observed=True)}
+    return pd.DataFrame(rows).T.rename_axis(by)
