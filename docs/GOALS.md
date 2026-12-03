@@ -61,7 +61,7 @@ changes here as modules land.
 | 5 | Pipeline: pooled with asset ids and normalized features | `pipelines.py` | DONE (needs review) |
 | 6 | Walk-forward folds (Table 1) with gap at least H | `validation.py` | DONE |
 | 6 | Scaling, selection, tuning inside training part only | `validation.py`, `pipelines.py` | DONE (needs review) |
-| 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | WIP (script `run_final.py` written and guarded; NOT run, waits for the team to freeze choices) |
+| 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | DONE (choices frozen as D20; run once as `attempt_000_first` on 2026-12-03, report section 8) |
 | 6 | Leave-one-asset-out | `validation.py` (generator), `pipelines.run_loao`, `run_experiments.py` (loao) | DONE (needs review; runs for H=15, June, Lasso and XGBoost) |
 | 7 | MAE, RMSE on log vol, OOS R² vs baseline | `evaluation.py` | DONE (needs review) |
 | 7 | QLIKE, rank correlation | `evaluation.py` | DONE (needs review) |
