@@ -27,6 +27,7 @@ Last updated: 2026-12-02.
 | M6 | Report draft with tables, figures, concept explanations | 12/6 | Claude | WIP (skeleton and concepts written) |
 | M7 | Final run on the untouched July test set, freeze results | 12/7 | | OPEN (needs the team's frozen choices) |
 | M8 | Clean repo, README run instructions, upload, rehearse the review | 12/7 | | WIP (README and run_all.sh done) |
+| M9 | Independent review (Codex, 5 blockers + 9 other findings), fixes F36-F42, full rerun of the validation runs, second review | 12/3 | Claude | WIP (fixes done and pushed; rerun in progress; second review pending) |
 
 ## Requirement tracker
 
@@ -90,3 +91,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 | 2026-12-02 | Added FEATURE_MATRIX.md (capability matrix, predictor-group matrix, experiment grid) after the team asked for a feature matrix. |
 | 2026-12-02 | M3 done (F11-F17), marked needs review. Data set built for 17 assets (93 own + 5 cross predictors). Finding: at H=5 the target is exactly log(eps) for 21% of TGP and 11% of USX rows (D3). New decision D18 (partial windows at the open). |
 | 2026-12-02 | M4 done and M5 code done (F18-F31, marked needs review). Validation runs (about 200) in progress. Final July script is written and guarded but NOT run. Report skeleton written. |
+| 2026-12-03 | Independent review registered (`docs/reviews/`). Fixes F36-F42 done and pushed, each commit tagged with its F-id; our response says which findings we accepted, accepted with another severity, or declined. All validation results made before the fixes are discarded and being recomputed (222 runs). Measured effect: quote bars recovered (NIO no-bid share 0.75% to 0.01%), profiles now use bars before July only, one-fold RMSE moved by at most 0.006 with the same ordering. The final July test has not been run. New decisions D19, I7, I8. |
