@@ -1,0 +1,101 @@
+# Feature matrix / 功能矩阵
+
+Three matrices. Update status in the same commit that changes the code.
+Status: `OPEN`, `WIP`, `DONE`. Owner is blank until the team splits the work.
+
+- **A. Capability matrix**: every function the project must have, with its module, tests and the questions it serves.
+- **B. Predictor-group matrix**: the feature groups of the project description, which data each needs, which models and ablations use them.
+- **C. Experiment grid**: models x training pipelines x horizons, so nothing in the comparison is forgotten.
+
+Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.md](QUESTIONS.md) (research questions R*, decisions D*).
+
+---
+
+## A. Capability matrix
+
+| ID | Capability | Spec section | Module / function | Input -> output | Tests | Serves | Owner | Status |
+|----|------------|--------------|-------------------|-----------------|-------|--------|-------|--------|
+| F01 | Parse trade, bid, ask blocks separately by column position | 3 | `io.read_blocks` | raw CSV -> 3 frames | `test_io` | all | | DONE |
+| F02 | Parse both timestamp formats, drop duplicates | 3 | `io.parse_timestamps` | strings -> datetimes | `test_io` | all | | DONE |
+| F03 | Merge blocks on timestamp, Eastern time zone | 3 | `io.merge_blocks` | 3 frames -> 1 frame | `test_io` | all | | DONE |
+| F04 | RTH minute grid, explicit missing minutes | 3 | `io.to_rth_grid`, `io.load_asset` | merged -> grid per asset | `test_io` | all | | DONE |
+| F05 | Data profile for the 17 files | 3 | `scripts/profile_data.py` | raw -> `DATA_PROFILE.md` | run on real data | D8, D16, D17 | | DONE |
+| F06 | One-minute log return, future RV, log RV target | 2 | `targets.build_targets` | grid -> ret_1, rv_H, y_H | `test_targets`, `test_validation` | RQ1-RQ4 | | DONE |
+| F07 | Gap policy (carry last price forward inside a day) | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | price -> price | `test_targets` | D8 | | DONE (team to confirm D8) |
+| F08 | Top-decile label with train-only threshold | 2 | `targets.top_decile_threshold`, `high_vol_label` | rv -> 0/1 | `test_targets` | RQ5 | | DONE |
+| F09 | Walk-forward folds with gap at least H | 6 | `validation.make_folds`, `final_fold`, `split_masks` | times -> train/val masks | `test_validation` | all | | DONE |
+| F10 | Leave-one-asset-out generator | 6 | `validation.leave_one_asset_out` | assets -> (train set, held out) | `test_validation` | RQ3 | | DONE |
+| F11 | Price and volatility predictors | 4.1 | `features.price_vol` | grid -> columns | | RQ1, RQ2 | | OPEN |
+| F12 | Trading-activity predictors | 4.2 | `features.activity` | grid -> columns | | RQ1, RQ2 | | OPEN |
+| F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | | OPEN |
+| F14 | Calendar and time-of-day predictors | 4.4 | `features.calendar` | index -> columns | | RQ4 | | OPEN |
+| F15 | Cross-asset predictors (mean of the other 16) | 4.4 | `features.cross_asset` | all grids -> columns | | RQ1, RQ3 | | OPEN |
+| F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | | OPEN |
+| F17 | Leakage test for every feature (value at t unchanged if data after t is edited) | 3 | `tests/test_features_leakage.py` | | itself | all | | OPEN |
+| F18 | Historical-volatility baseline | 5 | `models.HistoricalVol` | past RV -> forecast | | RQ1 | | OPEN |
+| F19 | Ridge and Lasso, alpha chosen inside the fold | 5 | `models.make_linear` | X, y -> model | | RQ1, RQ7 | | OPEN |
+| F20 | XGBoost regressor, tuned inside the fold | 5 | `models.make_xgb` | X, y -> model | | RQ1, RQ7 | | OPEN |
+| F21 | Classifiers for the top-decile task (regularized logistic, XGBoost) | 2, 7 | `models.make_classifier` | X, label -> model | | RQ5 | | OPEN |
+| F22 | Pipeline: separate model per asset | 5 | `pipelines.per_asset` | folds -> predictions | | RQ3 | | OPEN |
+| F23 | Pipeline: single pooled model | 5 | `pipelines.pooled` | folds -> predictions | | RQ3 | | OPEN |
+| F24 | Pipeline: pooled with asset ids and per-asset normalized features | 5 | `pipelines.pooled_ids` | folds -> predictions | | RQ3 | | OPEN |
+| F25 | Leave-one-asset-out runs | 6 | `pipelines.loao` | assets -> predictions | | RQ3 | | OPEN |
+| F26 | Regression metrics: MAE, RMSE (log vol), OOS R2 vs baseline, QLIKE, rank correlation | 7 | `evaluation.regression_metrics` | y, yhat -> numbers | | RQ1-RQ4 | | OPEN |
+| F27 | Classification metrics: PR-AUC, recall in top decile, calibration | 7 | `evaluation.classification_metrics` | label, prob -> numbers | | RQ5 | | OPEN |
+| F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | | OPEN |
+| F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | | OPEN |
+| F30 | Tables and figures for the report | 7, 8 | `scripts/make_figures.py` | results -> `reports/figures/` | | all | | OPEN |
+| F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | | OPEN |
+| F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | | OPEN |
+| F33 | Submission package: README to run everything, clean code | upload | `README.md` | | | upload | | OPEN |
+
+---
+
+## B. Predictor-group matrix
+
+Every predictor at time `t` may use data at or before `t` only. "Trade", "Bid/Ask" and "Other assets" say which data the group needs.
+Ablation sets are for experiment E2 (RQ2): `T` = trade only, `TQ` = trade + quote, `TQC` = trade + quote + cross-asset, `ALL` = everything.
+
+| Group | Predictors (project description) | Needs | Windows to try (D7, E6) | Baseline | Ridge/Lasso | XGBoost | Ablation sets | Functions | Status |
+|-------|----------------------------------|-------|-------------------------|----------|-------------|---------|---------------|-----------|--------|
+| P1 Price and volatility | log returns over 1, 5, 15, 30 min; realized volatility over the same windows; rolling high-low range; distance from recent highs and lows; short/long volatility ratios | Trade | 1, 5, 15, 30, 60 | uses only past RV over the last H | yes | yes | T, TQ, TQC, ALL | F11 | OPEN |
+| P2 Trading activity | volume, dollar value, ticks; rolling totals and averages; volume acceleration; volume divided by the asset's typical volume at the same time of day | Trade | 5, 15, 30, 60 | no | yes | yes | T, TQ, TQC, ALL | F12 | OPEN |
+| P3 Quote and liquidity | relative spread (ask - bid) / mid; spread change; rolling spread statistics; midpoint returns; bid-versus-ask activity imbalance | Bid/Ask | 5, 15, 30 | no | yes | yes | TQ, TQC, ALL | F13 | OPEN |
+| P4 Calendar | minutes since open; day of week; flexible time-of-day terms (bucket dummies or splines) | none | n/a | no | yes | yes | T, TQ, TQC, ALL | F14 | OPEN |
+| P5 Cross-asset | contemporaneous mean return and mean realized volatility of the other 16 assets (target asset excluded) | Other assets | 1, 5, 15, 30 | no | yes | yes | TQC, ALL | F15 | OPEN |
+| P6 Asset identity (pipeline 3 only) | asset id (one-hot or category) and per-asset normalized versions of P1-P3 | Train-fold statistics | n/a | no | yes | yes | ALL | F24 | OPEN |
+| P7 Gap flag | `trade_missing`, minutes since last trade (needed because gaps are carried forward, D8) | Trade | n/a | no | yes | yes | T, TQ, TQC, ALL | F12 | OPEN |
+
+Rules that apply to every group: no value at `t` may depend on any bar after `t`; scaling and normalization statistics come from the
+training part of the fold only; missing values are handled the same way for train and validation.
+
+---
+
+## C. Experiment grid
+
+Regression target `y = log(RV + eps)`. One cell is one fitted model per fold (4 validation folds, plus the final test at the end).
+Per-asset pipeline means 17 fits per cell.
+
+| Model | Pipeline | H = 5 | H = 15 | H = 30 | Notes |
+|-------|----------|-------|--------|--------|-------|
+| Historical-vol baseline | none (no fit) | OPEN | OPEN | OPEN | reference for OOS R2 |
+| Ridge | per-asset | OPEN | OPEN | OPEN | alpha by validation |
+| Ridge | pooled | OPEN | OPEN | OPEN | |
+| Ridge | pooled + ids | OPEN | OPEN | OPEN | |
+| Lasso | per-asset | OPEN | OPEN | OPEN | record selected features per fold |
+| Lasso | pooled | OPEN | OPEN | OPEN | |
+| Lasso | pooled + ids | OPEN | OPEN | OPEN | |
+| XGBoost | per-asset | OPEN | OPEN | OPEN | tune trees, learning rate, depth, min child weight, subsampling, L1/L2 |
+| XGBoost | pooled | OPEN | OPEN | OPEN | |
+| XGBoost | pooled + ids | OPEN | OPEN | OPEN | |
+| best model per H | leave-one-asset-out | OPEN | OPEN | OPEN | RQ3 transfer test |
+
+Add-on grids:
+
+| Experiment | What varies | Fixed | Status |
+|------------|-------------|-------|--------|
+| E2 ablation (RQ2) | predictor set T, TQ, TQC, ALL | Lasso and XGBoost, best pipeline, all H | OPEN |
+| E5 classification (RQ5) | logistic vs XGBoost classifier vs rule from past RV | top-decile label, all H | OPEN |
+| E6 windows (RQ6) | window sets for P1-P3 | XGBoost, pooled, H = 15 | OPEN |
+| D8 sensitivity | carry forward vs leave gaps | Lasso, pooled, H = 15, without TGP/USX when leaving gaps | OPEN |
+| D17 sensitivity | with vs without TGP and USX | pooled XGBoost, all H | OPEN |

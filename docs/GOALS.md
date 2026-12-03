@@ -30,6 +30,8 @@ Last updated: 2026-12-02.
 
 ## Requirement tracker
 
+The capability-level view (every function, its module and tests) is in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
+
 Every item of the project description, mapped to where it will live in the code. Status
 changes here as modules land.
 
@@ -85,3 +87,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 |------|--------|
 | 2026-12-02 | Created. Goals set from the project description and the instructor's announcement (reviews 12/8–12/11, report and code uploaded before the review). |
 | 2026-12-02 | M1 and M2 done. Profiling all 17 files changed the plan: (1) the files cover different periods (COIN only from 4/14, July test set is 8 to 21 days), see QUESTIONS D16 and I6; (2) illiquid assets TGP and USX would lose almost every sample if gaps were dropped, so the default for missing minutes is now carry-forward (D8); (3) TGP and USX need a sensitivity check (D17). Next: M3 features. |
+| 2026-12-02 | Added FEATURE_MATRIX.md (capability matrix, predictor-group matrix, experiment grid) after the team asked for a feature matrix. |

@@ -8,6 +8,7 @@ volatility from one-minute trade, bid and ask data for 17 US equities.
 
 - [docs/GOALS.md](docs/GOALS.md): goals, milestones and what is done. Update it whenever status changes.
 - [docs/QUESTIONS.md](docs/QUESTIONS.md): the question matrix. Open decisions, research questions mapped to experiments, and unanswered questions for the instructor.
+- [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md): the feature (功能) matrix. Every capability with module, tests and status; predictor groups; the model x pipeline x horizon experiment grid.
 
 ## Task in one paragraph
 
