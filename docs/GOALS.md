@@ -22,11 +22,11 @@ Last updated: 2026-12-02.
 | M1 | Parse all 17 CSVs, merge trade/bid/ask, restrict to regular trading hours, data profile | 12/3 | | DONE 12/2 |
 | M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | DONE 12/2 |
 | M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | Claude | DONE 12/2 (needs review) |
-| M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | | OPEN |
-| M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | | OPEN |
-| M6 | Report draft with tables, figures, concept explanations | 12/6 | | OPEN |
-| M7 | Final run on the untouched July test set, freeze results | 12/7 | | OPEN |
-| M8 | Clean repo, README run instructions, upload, rehearse the review | 12/7 | | OPEN |
+| M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | Claude | DONE 12/2 (needs review) |
+| M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | Claude | WIP (code done; validation runs in progress) |
+| M6 | Report draft with tables, figures, concept explanations | 12/6 | Claude | WIP (skeleton and concepts written) |
+| M7 | Final run on the untouched July test set, freeze results | 12/7 | | OPEN (needs the team's frozen choices) |
+| M8 | Clean repo, README run instructions, upload, rehearse the review | 12/7 | | WIP (README and run_all.sh done) |
 
 ## Requirement tracker
 
@@ -52,22 +52,22 @@ changes here as modules land.
 | 4.3 | Relative spread, spread changes, rolling spread stats, midpoint returns, bid/ask imbalance | `features.py` | DONE (needs review) |
 | 4.4 | Minutes since open, day of week, flexible time-of-day variables | `features.py` | DONE (needs review) |
 | 4.4 | Cross-asset mean return and RV of the other 16 assets | `features.py` | DONE (needs review) |
-| 5 | Historical-volatility baseline | `models.py` | OPEN |
-| 5 | Ridge and Lasso, hyperparameters chosen within fold | `models.py` | OPEN |
-| 5 | XGBoost | `models.py` | OPEN |
-| 5 | Pipeline: separate model per asset | `pipelines.py` | OPEN |
-| 5 | Pipeline: single pooled model | `pipelines.py` | OPEN |
-| 5 | Pipeline: pooled with asset ids and normalized features | `pipelines.py` | OPEN |
+| 5 | Historical-volatility baseline | `models.py` | DONE (needs review) |
+| 5 | Ridge and Lasso, hyperparameters chosen within fold | `models.py` | DONE (needs review) |
+| 5 | XGBoost | `models.py` | DONE (needs review) |
+| 5 | Pipeline: separate model per asset | `pipelines.py` | DONE (needs review) |
+| 5 | Pipeline: single pooled model | `pipelines.py` | DONE (needs review) |
+| 5 | Pipeline: pooled with asset ids and normalized features | `pipelines.py` | DONE (needs review) |
 | 6 | Walk-forward folds (Table 1) with gap at least H | `validation.py` | DONE |
-| 6 | Scaling, selection, tuning inside training part only | `validation.py`, `pipelines.py` | OPEN |
-| 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | OPEN |
-| 6 | Leave-one-asset-out | `validation.py` (generator), `pipelines.py` (runs) | WIP (generator done, model runs pending) |
-| 7 | MAE, RMSE on log vol, OOS R² vs baseline | `evaluation.py` | OPEN |
-| 7 | QLIKE, rank correlation | `evaluation.py` | OPEN |
-| 7 | PR-AUC, recall in top decile, calibration | `evaluation.py` | OPEN |
-| 7 | Results by asset, horizon, time of day, market regime | `evaluation.py` | OPEN |
-| 8 | Four findings answered in the report | `reports/` | OPEN |
-| all | Research and explain the marked concepts | QUESTIONS section C, `reports/` | OPEN |
+| 6 | Scaling, selection, tuning inside training part only | `validation.py`, `pipelines.py` | DONE (needs review) |
+| 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | WIP (script `run_final.py` written and guarded; NOT run, waits for the team to freeze choices) |
+| 6 | Leave-one-asset-out | `validation.py` (generator), `pipelines.run_loao`, `run_experiments.py` (loao) | DONE (needs review; runs for H=15, June, Lasso and XGBoost) |
+| 7 | MAE, RMSE on log vol, OOS R² vs baseline | `evaluation.py` | DONE (needs review) |
+| 7 | QLIKE, rank correlation | `evaluation.py` | DONE (needs review) |
+| 7 | PR-AUC, recall in top decile, calibration | `evaluation.py` | DONE (needs review) |
+| 7 | Results by asset, horizon, time of day, market regime | `evaluation.py` | DONE (needs review) |
+| 8 | Four findings answered in the report | `reports/` | WIP (report draft; results filled after validation runs) |
+| all | Research and explain the marked concepts | QUESTIONS section C, `reports/` | WIP (explanations drafted in `reports/report.md` section 6) |
 
 ## Suggested workstreams for five people
 
@@ -89,3 +89,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 | 2026-12-02 | M1 and M2 done. Profiling all 17 files changed the plan: (1) the files cover different periods (COIN only from 4/14, July test set is 8 to 21 days), see QUESTIONS D16 and I6; (2) illiquid assets TGP and USX would lose almost every sample if gaps were dropped, so the default for missing minutes is now carry-forward (D8); (3) TGP and USX need a sensitivity check (D17). Next: M3 features. |
 | 2026-12-02 | Added FEATURE_MATRIX.md (capability matrix, predictor-group matrix, experiment grid) after the team asked for a feature matrix. |
 | 2026-12-02 | M3 done (F11-F17), marked needs review. Data set built for 17 assets (93 own + 5 cross predictors). Finding: at H=5 the target is exactly log(eps) for 21% of TGP and 11% of USX rows (D3). New decision D18 (partial windows at the open). |
+| 2026-12-02 | M4 done and M5 code done (F18-F31, marked needs review). Validation runs (about 200) in progress. Final July script is written and guarded but NOT run. Report skeleton written. |
