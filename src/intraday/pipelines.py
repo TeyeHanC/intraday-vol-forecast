@@ -147,7 +147,7 @@ def run_fold(
 
     if pipeline == "pooled":
         fit = _fit(task, kind, X[tr], target[tr].to_numpy(), times[tr], **fit_kw)
-        infos.append({"asset": "ALL", **fit.info})
+        infos.append({"asset": "ALL", **fit.info, "importance": fit.importance().to_dict()})
         return finish(fit.predict(X[va]))
 
     if pipeline == "pooled_ids":
@@ -155,7 +155,7 @@ def run_fold(
         Xn = _add_ids(norm.transform(X[tr | va], assets[tr | va]), assets[tr | va], long["asset"].cat.categories)
         tr_in, va_in = tr[tr | va], va[tr | va]
         fit = _fit(task, kind, Xn[tr_in], target[tr].to_numpy(), times[tr], **fit_kw)
-        infos.append({"asset": "ALL", **fit.info})
+        infos.append({"asset": "ALL", **fit.info, "importance": fit.importance().to_dict()})
         pred = fit.predict(Xn[va_in])
         return finish(pred)
 

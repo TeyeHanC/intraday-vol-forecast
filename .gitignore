@@ -12,7 +12,7 @@ data/interim/*
 data/processed/*
 !data/*/.gitkeep
 
-# Generated artefacts
+# Generated artefacts: large per-run predictions stay local; small tables and figures are tracked
 reports/*.pdf
-reports/figures/
+reports/results/predictions/
 *.parquet
