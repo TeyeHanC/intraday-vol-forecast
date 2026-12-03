@@ -5,6 +5,10 @@ Unlike earlier rounds you may edit and commit. Work in the order below. Do not s
 
 Repo: `/Volumes/TeyeSSD2/intraday_vol` (branch `main`). Read first: `README.md`, `CONTRIBUTING.md`, `docs/HOLDOUT_STORY.md`, `docs/GOALS.md`, `docs/FEATURE_MATRIX.md`, `docs/QUESTIONS.md`, `docs/reviews/response_2026-12-02.md`.
 
+## Phase 0: use the audit
+
+If  exists (see ), read it first: its missing invariants, unproven data assumptions and uncovered requirements are inputs to phase 1. Do not read data dated on or after 2021-07-01 for anything but structure, in any phase.
+
 ## The problem you must locate (phase 1)
 
 The test set is **July 2021 (and nothing after the end of July)**; training, tuning and every modelling decision may use data **before 2021-07-01 only**. The project's first loader had no boundary between development and final data:

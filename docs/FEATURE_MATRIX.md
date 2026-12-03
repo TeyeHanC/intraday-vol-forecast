@@ -14,6 +14,22 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 
 ---
 
+## A0. Invariants (true for every row below, not a function to build)
+
+The capability table lists things to build. These are the rules that every one of those things must obey. They were missing at the start: the requirement "final July test untouched" was attached to one script (`run_final.py`),
+so nothing checked the loaders and profiles, and the first profiles read July (see `docs/HOLDOUT_STORY.md`). A capability that touches loading, features, fitting or scoring must name the invariants it falls under before it is built,
+and each invariant below must be enforced by named tests (checked by `tests/test_invariants.py`).
+
+| Invariant | What must always be true | Enforced by | Applies to |
+|---|---|---|---|
+| INV1 holdout boundary | Nothing used before the one final test reads a row dated on or after 2021-07-01 or reports a number computed from one; the final stage reads July and nothing after it | `test_development_stage_never_loads_the_final_month`, `test_rows_after_the_cutoff_cannot_change_anything_that_is_reported`, `test_the_final_stage_stops_at_the_end_of_july`, `test_only_validation_folds_are_used_never_the_final_test` | F01-F05, F16, F29, F30, F36, F44 |
+| INV2 as-of predictors | A predictor at minute t uses data at or before t only (no later bar, no later record, no flag that depends on later records) | `test_features_at_t_do_not_depend_on_later_bars`, `test_appending_a_later_session_never_changes_an_earlier_predictor_or_peer_value`, `test_predictors_do_not_use_the_session_flag`, `test_predictors_do_not_use_future_bars_end_to_end` | F11-F15, F48, F50 |
+| INV3 fit rows only | Everything fitted from data (models, scaling, normalization, thresholds, baselines, tuning choices) uses the fit rows of its fold only, also inside the inner tuning split | `test_nothing_outside_the_fit_rows_changes_what_is_fitted`, `test_a_training_rows_baseline_never_uses_later_bars`, `test_validation_rows_cannot_change_the_training_matrix_or_the_candidate_matrices`, `test_predictions_do_not_depend_on_validation_targets` | F18-F25, F38, F43 |
+| INV4 same rows | Models that are compared are scored on exactly the same rows, with the same references | `test_common_predictions_requires_identical_finite_rows_for_every_model`, `test_a_comparison_missing_a_planned_run_is_not_built`, `test_final_scorer_scores_baseline_and_model_on_the_same_rows_even_if_one_prediction_is_nonfinite` | F26-F28, F30, F40, F45, F52 |
+| INV5 one look | The final test is looked at once: the choice is frozen and validated first, every attempt is recorded, and an ordinary rerun is refused | `test_refuses_a_second_run_unless_allowed`, `test_an_interrupted_explicit_rerun_cannot_reopen_the_one_look_rule`, `test_an_empty_or_invalid_frozen_choice_is_refused_before_anything_is_reserved` | F31, F47, F51 |
+| INV6 results match their code and data | A saved result is reused only if it was made by the current code, libraries and raw files, and its payload is intact | `test_a_run_made_by_older_code_is_not_reused`, `test_a_substituted_payload_with_the_same_row_count_is_rejected`, `test_the_identity_is_pinned_for_the_life_of_a_process` | F16, F29, F36, F46, F53 |
+| INV7 time-ordered validation | No random row splits; training ends at least H minutes before validation starts | `test_train_always_precedes_validation_by_at_least_the_gap`, `test_a_gap_shorter_than_the_horizon_is_refused` | F09, F10, F22-F25 |
+
 ## A. Capability matrix
 
 | ID | Capability | Spec section | Module / function | Input -> output | Tests | Serves | Owner | Status | Done in |
@@ -76,6 +92,8 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F56 | Holdout story: what was exposed, what it influenced (checked against the first profile in git history), what changed, what cannot be undone, and a draft disclosure | 6 | `docs/HOLDOUT_STORY.md`, `reports/report.md` |  |  | I7 | Claude | DONE (needs review) | commit tagged `[F56]` |
 | F57 | Final-run readiness: rehearsal of the final scoring path on June development data, a frozen-choice proposal and a prompt for an independent runner (Codex) | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  |  | final July test | Claude | WIP (rehearsal on June data passed; the choice is not frozen yet and the final run has not happened) | |
 | F58 | Pre-flight gate before large runs: an independent runner re-checks tests, a smoke run, the rehearsal of the final path and the run identity before the big execution; the fix flow is locate, update the matrix, modify, rerun | 6 | `CONTRIBUTING.md`, `scripts/rehearse_final.py`, `docs/CODEX_FIX_AND_RERUN_PROMPT.md` | | | process | Claude | DONE (needs review) | commit tagged `[F58]` |
+| F59 | Invariants table (A0) in the matrix and a test that every invariant is enforced by tests that exist; a new capability must name its invariants before it is built | process | `docs/FEATURE_MATRIX.md`, `tests/test_invariants.py`, `CONTRIBUTING.md` | | `test_invariants` | process | Claude | DONE (needs review) | commit tagged `[F59]` |
+| F60 | Spec and data audit by an independent reader before the matrix is frozen: read the whole PDF and all 17 data files (statistics only before 2021-07-01), list requirements, missing invariants and unproven data assumptions | process | `docs/CODEX_SPEC_AND_DATA_AUDIT_PROMPT.md` | | | process, I7 | Claude | WIP | |
 
 ---
 
