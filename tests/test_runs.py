@@ -1,0 +1,41 @@
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from intraday import config, runs  # noqa: E402
+import run_experiments as rx  # noqa: E402
+
+
+def test_specs_cover_the_grid_of_the_experiment_table():
+    specs = rx.make_specs(["e1"], [5, 15, 30], ["fold1", "fold2", "fold3", "fold4"])
+    assert len(specs) == 4 * 3 * (1 + 3 * 3)          # baseline + 3 models x 3 pipelines, per horizon and fold
+    assert {s.pipeline for s in specs} == {"none", "per_asset", "pooled", "pooled_ids"}
+    assert len({s.name for s in specs}) == len(specs)
+
+
+def test_loao_only_runs_for_the_planned_horizon_and_fold():
+    specs = rx.make_specs(["loao"], [5, 15, 30], ["fold1", "fold4"])
+    assert {(s.horizon, s.fold) for s in specs} == {(15, "fold4")}
+
+
+def test_only_validation_folds_are_used_never_the_final_test():
+    assert set(rx.FOLDS) == {"fold1", "fold2", "fold3", "fold4"}
+    assert "final_fold" not in (ROOT / "scripts" / "run_experiments.py").read_text().replace("never", "")
+
+
+def test_save_load_roundtrip_and_resume(tmp_path):
+    spec = runs.RunSpec("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1")
+    idx = pd.date_range("2021-03-01 09:30", periods=5, freq="1min", tz=config.TIMEZONE)
+    preds = pd.DataFrame({"asset": list("ABABA"), "pred": np.arange(5.0), "base": 1.0, "mso": 0.0, "y": 2.0, "rv": 0.01}, index=idx)
+    assert not runs.exists(spec, tmp_path)
+    runs.save(spec, preds, [{"asset": "ALL", "alpha": 10.0, "tuning_rmse": {0.1: 1.0}}], 1.5, tmp_path)
+    assert runs.exists(spec, tmp_path)
+    back = runs.load_preds(spec, tmp_path)
+    assert len(back) == 5 and set(back["asset"].astype(str)) == {"A", "B"}
+    (found, meta), = runs.load_specs(tmp_path)
+    assert found == spec and meta["fits"][0]["alpha"] == 10.0

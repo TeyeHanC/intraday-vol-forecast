@@ -46,7 +46,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F26 | Regression metrics: MAE, RMSE (log vol), OOS R2 vs baseline, QLIKE, rank correlation | 7 | `evaluation.regression_metrics` | y, yhat -> numbers | | RQ1-RQ4 | Claude | DONE (needs review) | commit tagged `[F26]` |
 | F27 | Classification metrics: PR-AUC, recall in top decile, calibration | 7 | `evaluation.classification_metrics` | label, prob -> numbers | | RQ5 | Claude | DONE (needs review) | commit tagged `[F27]` |
 | F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | Claude | DONE (needs review) | commit tagged `[F28]` |
-| F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | WIP |  |
+| F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | DONE (needs review) | commit tagged `[F29]` |
 | F30 | Tables and figures for the report | 7, 8 | `scripts/make_figures.py` | results -> `reports/figures/` | | all | Claude | WIP |  |
 | F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | | OPEN |  |
 | F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | | OPEN |  |

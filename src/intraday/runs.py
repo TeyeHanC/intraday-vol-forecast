@@ -1,0 +1,69 @@
+"""Storage for experiment runs. One run = one (experiment, task, model, pipeline, feature set, horizon, fold).
+
+Each run writes ``predictions/<name>.parquet`` (the validation-row predictions) and ``<name>.json``
+(settings, fit information, seconds) under ``reports/results/``. Reruns skip runs that already exist, so a
+long job can be stopped and resumed. Metrics and figures are always computed from these files
+(scripts/make_tables.py), so there is one source of truth.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import pandas as pd
+
+from . import config
+
+RESULTS_DIR = config.ROOT / "reports" / "results"
+PRED_DIR = RESULTS_DIR / "predictions"
+
+
+@dataclass(frozen=True)
+class RunSpec:
+    exp: str            # e1 (models x pipelines), e2 (ablation), e5 (classification), loao
+    task: str           # reg or clf
+    model: str          # baseline, ridge, lasso, xgb, logit
+    pipeline: str       # per_asset, pooled, pooled_ids, loao, or none (baseline)
+    feature_set: str    # T, TQ, ALL
+    horizon: int
+    fold: str           # fold1 .. fold4
+
+    @property
+    def name(self) -> str:
+        return f"{self.exp}__{self.task}__{self.model}__{self.pipeline}__{self.feature_set}__H{self.horizon}__{self.fold}"
+
+
+def _paths(spec: RunSpec, root: Path = RESULTS_DIR) -> tuple[Path, Path]:
+    return root / "predictions" / f"{spec.name}.parquet", root / f"{spec.name}.json"
+
+
+def exists(spec: RunSpec, root: Path = RESULTS_DIR) -> bool:
+    p, m = _paths(spec, root)
+    return p.exists() and m.exists()
+
+
+def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path = RESULTS_DIR) -> None:
+    p, m = _paths(spec, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    out = preds.copy()
+    for c in ("pred", "base", "y", "rv", "mso"):
+        if c in out:
+            out[c] = out[c].astype("float32")
+    out["asset"] = out["asset"].astype("category")
+    out.to_parquet(p)
+    m.write_text(json.dumps({"spec": asdict(spec), "seconds": round(float(seconds), 1), "n_rows": int(len(preds)), "fits": infos}, default=float))
+
+
+def load_preds(spec: RunSpec, root: Path = RESULTS_DIR) -> pd.DataFrame:
+    return pd.read_parquet(_paths(spec, root)[0])
+
+
+def load_specs(root: Path = RESULTS_DIR) -> list[tuple[RunSpec, dict]]:
+    """All saved runs as (spec, meta) pairs."""
+    out = []
+    for m in sorted(Path(root).glob("*.json")):
+        meta = json.loads(m.read_text())
+        out.append((RunSpec(**meta["spec"]), meta))
+    return out
