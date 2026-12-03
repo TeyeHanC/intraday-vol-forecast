@@ -1,0 +1,198 @@
+"""Parse the raw per-asset CSVs and merge trade, bid and ask blocks.
+
+Each raw file holds three side-by-side blocks (trade, bid, ask) of one-minute bars.
+The blocks have different lengths and different time ranges (bid and ask include
+extended hours), so rows are NOT aligned across blocks. Each block is parsed on its
+own and the blocks are joined on timestamp.
+
+File layout (verified on TSLA, see docs/QUESTIONS.md X4):
+    rows 1-4   header (block labels, blank, asset name, column names)
+    columns 0-7    trade: Dates, Open, Close, High, Low, Value, Volume, Number Ticks
+    columns 9-16   bid:   same fields
+    columns 18-25  ask:   same fields
+Header names are not reliable across files, so columns are located by position.
+
+Assumptions (open decisions, docs/QUESTIONS.md D10 and X3):
+    - the timestamp is the start of the minute bar;
+    - timestamps are US Eastern time.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import config
+
+HEADER_ROWS = 4
+BLOCK_START = {"trade": 0, "bid": 9, "ask": 18}
+FIELDS = ["date", "open", "close", "high", "low", "value", "volume", "ticks"]
+NUMERIC_FIELDS = FIELDS[1:]
+N_COLUMNS = 26
+
+
+def parse_timestamps(values: pd.Series) -> pd.Series:
+    """Parse timestamps that may be ISO (`2021-01-11 09:30:00`) or US short
+    (`1/4/21 9:30`) into naive datetimes. Unparseable entries become NaT."""
+    s = values.astype("string").str.strip()
+    out = pd.Series(pd.NaT, index=s.index, dtype="datetime64[ns]")
+    iso = s.str.match(r"^\d{4}-\d{2}-\d{2}", na=False)
+    us = s.str.match(r"^\d{1,2}/\d{1,2}/\d{2,4}", na=False)
+    if iso.any():
+        out[iso] = pd.to_datetime(s[iso], errors="coerce", format="ISO8601")
+    if us.any():
+        parsed = pd.to_datetime(s[us], errors="coerce", format="%m/%d/%y %H:%M")
+        retry = parsed.isna()
+        if retry.any():
+            parsed[retry] = pd.to_datetime(
+                s[us][retry], errors="coerce", format="%m/%d/%Y %H:%M"
+            )
+        out[us] = parsed
+    return out
+
+
+def read_blocks(path: str | Path) -> dict[str, pd.DataFrame]:
+    """Read one asset file and return {'trade','bid','ask'} DataFrames.
+
+    Each frame is indexed by a naive timestamp, sorted, with numeric columns
+    open, close, high, low, value, volume, ticks. Rows with an unparseable
+    timestamp are dropped; duplicate timestamps keep the last row. The number
+    of dropped duplicates is stored in ``frame.attrs['n_duplicates']``.
+    """
+    raw = pd.read_csv(
+        path,
+        header=None,
+        skiprows=HEADER_ROWS,
+        names=list(range(N_COLUMNS)),
+        dtype=str,
+        keep_default_na=False,
+        na_values=[""],
+    )
+    blocks: dict[str, pd.DataFrame] = {}
+    for name, start in BLOCK_START.items():
+        part = raw.iloc[:, start : start + len(FIELDS)].copy()
+        part.columns = FIELDS
+        part["date"] = parse_timestamps(part["date"])
+        part = part[part["date"].notna()]
+        for col in NUMERIC_FIELDS:
+            part[col] = pd.to_numeric(part[col], errors="coerce")
+        part = part.sort_values("date", kind="stable")
+        n_before = len(part)
+        part = part.drop_duplicates(subset="date", keep="last")
+        part = part.set_index("date")
+        part.index.name = "time"
+        part.attrs["n_duplicates"] = n_before - len(part)
+        blocks[name] = part
+    return blocks
+
+
+def localize(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Attach the Eastern time zone. Ambiguous or nonexistent local times are
+    dropped by the caller (they only occur around DST changes, outside 04:00-20:00)."""
+    return index.tz_localize(
+        config.TIMEZONE, ambiguous="NaT", nonexistent="NaT"
+    )
+
+
+def merge_blocks(blocks: dict[str, pd.DataFrame], asset: str) -> pd.DataFrame:
+    """Join trade, bid and ask blocks on timestamp (outer join).
+
+    Columns are prefixed ``t_``, ``b_`` and ``a_``. The result has a tz-aware
+    index and an ``asset`` column.
+    """
+    prefix = {"trade": "t_", "bid": "b_", "ask": "a_"}
+    parts = []
+    for name, frame in blocks.items():
+        f = frame.add_prefix(prefix[name])
+        f.index = localize(f.index)
+        f = f[f.index.notna()]
+        parts.append(f)
+    merged = pd.concat(parts, axis=1, join="outer", sort=True).sort_index()
+    merged.insert(0, "asset", asset)
+    merged.index.name = "time"
+    return merged
+
+
+def rth_minute_grid(days, start: str = config.RTH_START, end: str = config.RTH_END):
+    """All regular-trading-hours minute labels for the given dates.
+
+    Bars are labelled by the start of the minute, so 09:30 is the first bar and
+    15:59 the last (390 bars per full day).
+    """
+    pieces = []
+    for day in sorted(set(pd.DatetimeIndex(days).normalize())):
+        d = day.tz_localize(None) if day.tzinfo is not None else day
+        rng = pd.date_range(
+            f"{d:%Y-%m-%d} {start}",
+            f"{d:%Y-%m-%d} {end}",
+            freq="1min",
+            inclusive="left",
+            tz=config.TIMEZONE,
+        )
+        pieces.append(rng)
+    if not pieces:
+        return pd.DatetimeIndex([], tz=config.TIMEZONE)
+    return pieces[0].append(pieces[1:]) if len(pieces) > 1 else pieces[0]
+
+
+def to_rth_grid(merged: pd.DataFrame) -> pd.DataFrame:
+    """Restrict to regular trading hours and reindex to the full minute grid.
+
+    Only days with at least one trade bar inside RTH are kept, so weekends and
+    holidays do not appear. A missing trade minute becomes an explicit row of
+    NaN with ``trade_missing = True`` (decision D8: gaps are left as gaps, they
+    are not forward-filled).
+    """
+    local = merged.index
+    minutes = local.hour * 60 + local.minute
+    start_m = int(config.RTH_START[:2]) * 60 + int(config.RTH_START[3:])
+    end_m = int(config.RTH_END[:2]) * 60 + int(config.RTH_END[3:])
+    in_rth = (minutes >= start_m) & (minutes < end_m)
+    rth = merged[in_rth]
+    has_trade = rth["t_close"].notna()
+    days = rth.index[has_trade].normalize()
+    grid = rth_minute_grid(days)
+    out = rth.reindex(grid)
+    out["asset"] = merged["asset"].iloc[0] if len(merged) else None
+    out["trade_missing"] = out["t_close"].isna()
+    out.index.name = "time"
+    return out
+
+
+def load_asset(asset: str, raw_dir: Path | None = None) -> tuple[pd.DataFrame, dict]:
+    """Load one asset: returns (RTH minute-grid frame, diagnostics dict)."""
+    raw_dir = Path(raw_dir) if raw_dir is not None else config.RAW_DIR
+    path = raw_dir / f"{asset}.csv"
+    blocks = read_blocks(path)
+    merged = merge_blocks(blocks, asset)
+    grid = to_rth_grid(merged)
+    return grid, diagnostics(blocks, merged, grid, asset)
+
+
+def diagnostics(blocks, merged, grid, asset: str) -> dict:
+    """Numbers needed for the data profile (QUESTIONS section D)."""
+    trade = blocks["trade"]
+    both = grid[["b_close", "a_close"]].dropna()
+    crossed = (both["b_close"] > both["a_close"]).mean() if len(both) else np.nan
+    n_days = grid.index.normalize().nunique()
+    return {
+        "asset": asset,
+        "n_trade_rows": len(blocks["trade"]),
+        "n_bid_rows": len(blocks["bid"]),
+        "n_ask_rows": len(blocks["ask"]),
+        "dup_trade": blocks["trade"].attrs.get("n_duplicates", 0),
+        "dup_bid": blocks["bid"].attrs.get("n_duplicates", 0),
+        "dup_ask": blocks["ask"].attrs.get("n_duplicates", 0),
+        "first_trade": trade.index.min(),
+        "last_trade": trade.index.max(),
+        "n_days_rth": n_days,
+        "n_grid_minutes": len(grid),
+        "n_missing_trade_minutes": int(grid["trade_missing"].sum()),
+        "pct_missing_trade": float(grid["trade_missing"].mean()) if len(grid) else np.nan,
+        "n_zero_volume_trade": int((grid["t_volume"] == 0).sum()),
+        "pct_bid_gt_ask": float(crossed),
+        "pct_no_bid_rth": float(grid["b_close"].isna().mean()) if len(grid) else np.nan,
+        "pct_no_ask_rth": float(grid["a_close"].isna().mean()) if len(grid) else np.nan,
+    }
