@@ -36,6 +36,7 @@ def render_zh(en_text: str, zh_dir: Path = ZH_DIR) -> str:
     ]
     for r in recs:
         status = r["Status"].split(" ")[0]
+        note = "（待复核）" if "needs review" in r["Status"] else ""
         lines.append(
             "| {id} | {cap} | {spec} | {mod} | {tests} | {serves} | {owner} | {status} | {done} |".format(
                 id=r["ID"],
@@ -45,7 +46,7 @@ def render_zh(en_text: str, zh_dir: Path = ZH_DIR) -> str:
                 tests=r["Tests"],
                 serves=r["Serves"],
                 owner=r["Owner"],
-                status=STATUS_ZH.get(status, status),
+                status=STATUS_ZH.get(status, status) + note,
                 done=r["Done in"],
             )
         )
