@@ -119,3 +119,12 @@ def test_a_failed_write_leaves_the_previous_payload_untouched(tmp_path, monkeypa
     with pytest.raises(OSError):
         runs.save(spec, good.assign(pred=2.0), [], 1.0, tmp_path, run_version="v")
     assert payload.read_bytes() == before and runs.exists(spec, tmp_path, run_version="v")
+
+
+def test_the_final_stage_stops_at_the_end_of_july(tmp_path):
+    """The final stage materialized August bars where files have them; it is bounded at config.FINAL_END."""
+    _raw(tmp_path, ["2021-07-29", "2021-07-30", "2021-08-02", "2021-08-03"])
+    grid, _ = io.load_asset("S", tmp_path, end_before=config.FINAL_END)
+    assert grid.index.max() < pd.Timestamp("2021-08-01", tz=config.TIMEZONE) and grid.index.normalize().nunique() == 2
+    own = dataset.load_own(["S"], raw_dir=tmp_path, cache=False, stage="final")["S"]
+    assert len(own) == 2 * N and own.index.max() < pd.Timestamp("2021-08-01", tz=config.TIMEZONE)

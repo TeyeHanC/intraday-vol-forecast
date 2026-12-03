@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 55 项，已完成 47 项，进行中 8 项，未开始 0 项。
+进度：共 55 项，已完成 48 项，进行中 7 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -72,7 +72,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F47 | 扫描脚本改用 FoldPrep 修复；最终脚本在预留前校验冻结选择、载入对应窗口的数据集、用唯一名字归档标记 | 6, 7 | `run_sweeps.py`, `run_final.py` | `test_run_final`, `test_sweeps` | R19, R20 | Claude | 已完成（待复核） | commit tagged `[F47]` |
 | F48 | 价格类特征遵守交易时段掩码；增加基线窗口真实收益数的审计字段；去掉 10 棵树下限；增加“丢弃 prepare 结果就会失败”的测试 | 3, 7 | `features.price_vol`, `targets.build_targets`, `models.py`, `make_tables.py` | `test_features`, `test_targets`, `test_models` | R21, R22, R13 | Claude | 已完成（待复核） | commit tagged `[F48]` |
 | F49 | 更正冒烟结果的叙述、报告和回应的措辞、README 重跑说明 | all | `docs/reviews/`, `reports/report.md`, `README.md` |  | R25, R24, R14 | Claude | 已完成（待复核） | commit tagged `[F49]` |
-| F50 | 按当时可得信息构造特征：价格类特征和同伴特征不依赖 t 之后的记录（交易时段标记只决定“标签是否存在”）；最终阶段数据以 7 月底为上界 | 3, 6 | `features.price_vol`, `dataset.load_own`, `config.FINAL_END` | `test_features`, `test_dataset` | R26 | Claude | 进行中 |  |
+| F50 | 按当时可得信息构造特征：价格类特征和同伴特征不依赖 t 之后的记录（交易时段标记只决定“标签是否存在”）；最终阶段数据以 7 月底为上界 | 3, 6 | `features.price_vol`, `dataset.load_own`, `config.FINAL_END` | `test_features`, `test_dataset` | R26 | Claude | 已完成（待复核） | commit tagged `[F50]` |
 | F51 | 最终测试的只追加尝试记录（每次尝试一个独占文件和一个输出文件夹，守卫认账历史），以及严格的选择格式 | 6 | `scripts/run_final.py`, `README.md` | `test_run_final` | R27, R31 | Claude | 进行中 |  |
 | F52 | 比较的完整性：模式完整、离散审计字段必须完全相等、连续参考列用严格容差、留一资产在所有展示的模型间对齐 | 7 | `evaluation.common_predictions`, `make_tables.py` | `test_evaluation`, `test_make_tables` | R28, R32 | Claude | 进行中 |  |
 | F53 | 内容身份：原始文件哈希和依赖版本在每个进程里固定一次，运行元数据含预测文件校验和，汇总和扫描结果作为同一代发布 | 6 | `version.py`, `runs.py`, `make_tables.py`, `run_sweeps.py` | `test_stage_and_version` | R29, R30 | Claude | 进行中 |  |

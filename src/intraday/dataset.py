@@ -41,11 +41,11 @@ def load_own(
     """Own predictors and targets for each asset, cached as parquet.
 
     ``stage='dev'`` reads only bars before ``config.DEVELOPMENT_END`` (the final test month is never loaded);
-    ``stage='final'`` reads everything and is for scripts/run_final.py only. The cache folder carries the stage and
+    ``stage='final'`` reads up to the end of July (``config.FINAL_END``) and is for scripts/run_final.py only. The cache folder carries the stage and
     the hash of the data-pipeline code, so a changed implementation never reuses an old file."""
     if stage not in ("dev", "final"):
         raise ValueError("stage must be 'dev' or 'final'")
-    end_before = config.DEVELOPMENT_END if stage == "dev" else None
+    end_before = config.DEVELOPMENT_END if stage == "dev" else config.FINAL_END
     folder = config.PROCESSED_DIR / f"{stage}_{window}_{version.data_version()}"
     out = {}
     for a in assets:

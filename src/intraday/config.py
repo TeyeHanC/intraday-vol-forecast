@@ -24,6 +24,7 @@ ASSETS = [
 # only scripts/run_final.py loads July (review R3).
 DATA_YEAR = 2021
 DEVELOPMENT_END = "2021-07-01"
+FINAL_END = "2021-08-01"          # the final stage reads July and nothing after it
 
 # Forecast horizons in minutes (from the project description).
 HORIZONS = (5, 15, 30)

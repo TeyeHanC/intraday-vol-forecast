@@ -139,8 +139,8 @@ def _log_rv(r2: np.ndarray, w: int, eps: float) -> np.ndarray:
 
 def price_vol(grid: pd.DataFrame, eps: float = config.EPS, win: WindowConfig = BASE) -> pd.DataFrame:
     price = targets.fill_price_within_day(grid["t_close"])
-    in_session = grid["in_session"].to_numpy(dtype=bool) if "in_session" in grid else np.ones(len(grid), dtype=bool)
-    price = price.where(in_session)                       # no carried price after a file's last observed bar (review R21)
+    # Predictors are as-of: nothing here looks at the session flag. Whether a file continues after minute t is information from after t,
+    # so a predictor that used it would depend on later records (review R26). The flag only decides whether a LABEL exists (targets.py).
     p = _to_2d(price)
     r = _to_2d(targets.log_returns(price))
     r2 = r * r
@@ -164,9 +164,6 @@ def price_vol(grid: pd.DataFrame, eps: float = config.EPS, win: WindowConfig = B
     cols["lvr_5_30"] = lrv[5] - lrv[30]               # log of the ratio of short to long volatility
     if 60 in lrv:
         cols["lvr_15_60"] = lrv[15] - lrv[60]
-    out_of_session = _to_2d((~in_session).astype(float)).astype(bool)
-    for k in cols:                                          # a trailing window can stay finite after the feed ended; mask it explicitly
-        cols[k] = np.where(out_of_session, np.nan, cols[k])
     return _frame(cols, grid.index)
 
 

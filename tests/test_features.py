@@ -168,27 +168,71 @@ def test_other_window_configurations_are_causal_too(name):
     np.testing.assert_allclose(base.iloc[: k + 1].to_numpy(dtype=float), after.iloc[: k + 1].to_numpy(dtype=float), rtol=1e-5, atol=1e-6, equal_nan=True)
 
 
-def test_out_of_session_rows_carry_no_price_derived_predictors():
-    """Review R21: after the feed ended nothing built from prices may stay finite, trailing windows included."""
+def test_predictors_do_not_use_the_session_flag():
+    """Review R26: whether the file ends after minute t is information from after t; predictors must not depend on it."""
     g = make_grid(4, seed=2, p_missing=0.0)
     g["in_session"] = True
+    flagged = g.copy()
     k = 3 * N + 200
-    g.iloc[k + 1:, g.columns.get_loc("in_session")] = False
-    f = features.price_vol(g)
-    out = np.arange(len(g)) > k
-    assert f.loc[out].isna().all().all()
-    assert f.loc[~out].notna().any().any()
+    flagged.iloc[k + 1:, flagged.columns.get_loc("in_session")] = False
+    pd.testing.assert_frame_equal(features.price_vol(g), features.price_vol(flagged))
+    pd.testing.assert_frame_equal(features.build_asset_features(g), features.build_asset_features(flagged))
 
 
-def test_peer_features_do_not_describe_a_feed_that_has_ended():
+def _truncate_after(g, k):
+    """The raw feed stops after row k of the day-4 block: prices and volumes after it are missing."""
+    g = g.copy()
+    num = [c for c in g.select_dtypes("number").columns]
+    g.iloc[k + 1 : 4 * N, [g.columns.get_loc(c) for c in num]] = np.nan
+    g.iloc[k + 1 : 4 * N, g.columns.get_loc("trade_missing")] = True
+    return g
+
+
+def test_appending_a_later_session_never_changes_an_earlier_predictor_or_peer_value():
+    """Review R26 reproduction. The last session of A stops mid-afternoon. In file 1 that is the end of the file (flag False after it);
+    in file 2 a later session exists (flag True everywhere). Every predictor and peer value of the earlier days must be identical."""
     from intraday import cross_asset
-    grids = {a: make_grid(4, seed=i, p_missing=0.0) for i, a in enumerate("AB")}
-    for g in grids.values():
-        g["in_session"] = True
     k = 3 * N + 200
-    grids["B"].iloc[k + 1:, grids["B"].columns.get_loc("in_session")] = False
-    own = {a: features.price_vol(g) for a, g in grids.items()}
-    x = cross_asset.cross_asset_features(own)
-    # A's peer is B: after B's feed ended A has no peer value; before that it does
-    assert x["A"].iloc[k + 1:].isna().all().all()
-    assert x["A"].iloc[k - 5 : k].notna().all().all()
+    a_full, b_full = make_grid(5, seed=0, p_missing=0.0), make_grid(5, seed=1, p_missing=0.0)
+
+    a_short = _truncate_after(a_full.iloc[: 4 * N], k)
+    a_short["in_session"] = True
+    a_short.iloc[k + 1 :, a_short.columns.get_loc("in_session")] = False          # the file ends here
+    a_long = _truncate_after(a_full, k)
+    a_long["in_session"] = True                                                   # a later session exists, so nothing is flagged
+
+    own_short = {"A": features.build_asset_features(a_short), "B": features.build_asset_features(b_full.iloc[: 4 * N].assign(in_session=True))}
+    own_long = {"A": features.build_asset_features(a_long), "B": features.build_asset_features(b_full.assign(in_session=True))}
+    pd.testing.assert_frame_equal(own_short["A"], own_long["A"].iloc[: 4 * N])
+    pd.testing.assert_frame_equal(own_short["B"], own_long["B"].iloc[: 4 * N])
+    xs, xl = cross_asset.cross_asset_features(own_short), cross_asset.cross_asset_features(own_long)
+    for a in "AB":
+        pd.testing.assert_frame_equal(xs[a], xl[a].iloc[: 4 * N])
+
+
+@pytest.mark.parametrize("name", list(features.WINDOW_CONFIGS))
+def test_every_window_configuration_keeps_the_columns_other_code_relies_on(name):
+    f = features.build_asset_features(make_grid(3), win=features.WINDOW_CONFIGS[name])
+    for c in ("ret_1", "ret_5", "lrv_5", "lrv_15", "lrv_30", "lvol_ma_5", "mso", "trade_missing"):
+        assert c in f.columns, (name, c)
+    assert not np.isinf(f.to_numpy(dtype=float)).any()
+    features.feature_groups(f.columns)                                     # every column belongs to one group
+
+
+def test_window_configurations_differ_in_the_expected_way():
+    cols = {n: set(features.build_asset_features(make_grid(3), win=w).columns) for n, w in features.WINDOW_CONFIGS.items()}
+    assert cols["short"] < cols["base"] < cols["long"]
+    assert "lrv_120" in cols["long"] and "lrv_120" not in cols["base"] and "lvr_15_60" not in cols["short"]
+
+
+@pytest.mark.parametrize("name", ["short", "long"])
+def test_other_window_configurations_are_causal_too(name):
+    g = make_grid(8, seed=4)
+    k = 3 * N + 100
+    w = features.WINDOW_CONFIGS[name]
+    base = features.build_asset_features(g, win=w)
+    h = g.copy()
+    num = [h.columns.get_loc(c) for c in h.select_dtypes("number").columns]
+    h.iloc[k + 1 :, num] *= np.random.default_rng(1).uniform(1.4, 3.0, size=(len(h) - k - 1, len(num)))
+    after = features.build_asset_features(h, win=w)
+    np.testing.assert_allclose(base.iloc[: k + 1].to_numpy(dtype=float), after.iloc[: k + 1].to_numpy(dtype=float), rtol=1e-5, atol=1e-6, equal_nan=True)
