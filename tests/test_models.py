@@ -65,7 +65,7 @@ def test_tuning_uses_only_the_training_rows_it_was_given():
 def test_xgb_reports_tuned_settings():
     X, y, times = make_xy()
     fit = models.fit_regressor("xgb", X, y, times, max_tune_rows=4000, n_jobs=2)
-    assert fit.info["max_depth"] in (4, 6) and fit.info["n_estimators"] >= 20
+    assert fit.info["max_depth"] in (3, 5, 7) and fit.info["n_estimators"] >= 10
     assert len(fit.info["tuning"]) == len(models.XGB_GRID)
 
 
@@ -78,3 +78,50 @@ def test_classifiers_rank_the_positive_class_and_return_probabilities(kind):
     p = fit.predict(X[~tr])
     assert ((p >= 0) & (p <= 1)).all()
     assert average_precision_score(label[~tr], p) > 0.4 > label[~tr].mean()
+
+
+def test_an_all_missing_predictor_keeps_coefficients_aligned_with_columns():
+    """Review R8: the imputer used to drop an all-NaN column and importance() then failed."""
+    X, y, times = make_xy(n_days=12)
+    X["dead"] = np.nan
+    for kind in ("ridge", "lasso"):
+        fit = models.fit_regressor(kind, X, y, times, max_tune_rows=3000)
+        imp = fit.importance()
+        assert list(imp.index) == list(X.columns) and imp["dead"] == 0.0
+        assert np.isfinite(fit.predict(X)).all()
+
+
+def test_single_class_training_labels_fall_back_to_a_constant_probability():
+    X, y, times = make_xy(n_days=10)
+    for label in (np.zeros(len(X)), np.ones(len(X))):
+        for kind in ("logit", "xgb"):
+            fit = models.fit_classifier(kind, X, label, times, max_tune_rows=2000)
+            p = fit.predict(X)
+            assert fit.info["fallback"].startswith("constant") and np.allclose(p, p[0]) and 0 < p[0] < 1
+            assert (p[0] < 0.1) == (label[0] == 0)
+            assert list(fit.importance().index) == list(X.columns)
+
+
+def test_a_single_class_tuning_block_does_not_crash_the_classifiers():
+    X, y, times = make_xy(n_days=20)
+    label = (np.arange(len(X)) < len(X) * 0.5).astype(float)       # positives only in the first half, so the later inner block has one class
+    label[::97] = 1.0 - label[::97]                                # keep both classes in the training sample
+    tr, va = models.inner_split(times)
+    for kind in ("logit", "xgb"):
+        fit = models.fit_classifier(kind, X, np.where(va, 0.0, label), times, max_tune_rows=3000)
+        assert np.isfinite(fit.predict(X)).all() and "tuning_skipped" in fit.info
+
+
+def test_tuning_grids_extend_past_the_values_that_were_picked_at_the_edge():
+    assert min(models.LASSO_ALPHAS) <= 1e-6 and max(models.LASSO_ALPHAS) >= 0.3
+    assert min(models.RIDGE_ALPHAS) <= 0.01 and max(models.RIDGE_ALPHAS) >= 1e5
+    depths = {c["max_depth"] for c in models.XGB_GRID}
+    weights = {c["min_child_weight"] for c in models.XGB_GRID}
+    assert depths == {3, 5, 7} and weights == {20, 100, 400}
+
+
+def test_xgb_refit_uses_the_tree_count_picked_on_the_inner_block():
+    X, y, times = make_xy()
+    fit = models.fit_regressor("xgb", X, y, times, max_tune_rows=4000, n_jobs=2)
+    chosen = [t for t in fit.info["tuning"] if t["max_depth"] == fit.info["max_depth"] and t["min_child_weight"] == fit.info["min_child_weight"]][0]
+    assert fit.info["n_estimators"] == max(10, chosen["trees"])

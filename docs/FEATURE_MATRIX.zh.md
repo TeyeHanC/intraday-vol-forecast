@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 42 项，已完成 25 项，进行中 17 项，未开始 0 项。
+进度：共 42 项，已完成 29 项，进行中 13 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -41,9 +41,9 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all | Claude | 进行中 | commit tagged `[F16]` |
 | F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `test_features.py`, `test_cross_asset.py`, `test_dataset.py` | itself | all | Claude | 已完成（待复核） | commit tagged `[F17]` |
 | F18 | 历史波动率基线 | 5 | `models.HistoricalVol` |  | RQ1 | Claude | 已完成（待复核） | commit tagged `[F18]` |
-| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 进行中 | commit tagged `[F19]` |
-| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 进行中 | commit tagged `[F20]` |
-| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 进行中 | commit tagged `[F21]` |
+| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F19]` |
+| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F20]` |
+| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F21]` |
 | F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F22]` |
 | F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
 | F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
@@ -61,7 +61,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F36 | 开发阶段与最终阶段分离（验证工作不加载 7 月数据）；缓存和运行结果带数据与代码版本 | 6 | `config.DEVELOPMENT_END`, `io.load_asset(end_before=)`, `dataset.load_own(stage=)`, `runs` version | `test_stage_and_version` | R3, R12 | Claude | 已完成（待复核） | commit tagged `[F36]` |
 | F37 | 原始数据修正：带秒偏移的报价 K 线归入所在分钟；文件最后一根 K 线之后的分钟不算交易时段 | 3 | `io.read_blocks`, `io.to_rth_grid`, `targets.build_targets` | `test_io`, `test_targets` | R6, R7 | Claude | 已完成（待复核） | commit tagged `[F37]` |
 | F38 | 按折叠拟合的预处理：时段成交量基线、按资产标准化、分类阈值，只用拟合行，内层调参时也一样 | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | `test_prep`, `test_pipelines` | R1, R2 | Claude | 已完成（待复核） | commit tagged `[F38]` |
-| F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 进行中 |  |
+| F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 已完成（待复核） | commit tagged `[F39]` |
 | F40 | 公平的汇总表：只用完整的比较组、市场状态分界只用合格训练行、分类切分、指标边界情况 | 7 | `make_tables.py`, `evaluation.py` | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | 进行中 |  |
 | F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 进行中 |  |
 | F42 | 文档与代码同步；对独立复核的书面回应 | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  | R14 | Claude | 进行中 |  |

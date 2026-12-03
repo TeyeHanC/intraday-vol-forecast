@@ -22,20 +22,17 @@ from sklearn.preprocessing import StandardScaler
 
 import xgboost as xgb
 
-RIDGE_ALPHAS = (0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0)
-LASSO_ALPHAS = (1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1)
+RIDGE_ALPHAS = (0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0)
+LASSO_ALPHAS = (1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1)
 LOGIT_CS = (0.01, 0.1, 1.0)
 
 XGB_FIXED = dict(
-    tree_method="hist", learning_rate=0.1, subsample=0.8, colsample_bytree=0.8,
+    tree_method="hist", learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
     reg_lambda=1.0, reg_alpha=0.0, max_bin=128,
 )
-XGB_GRID = (
-    dict(max_depth=4, min_child_weight=20),
-    dict(max_depth=6, min_child_weight=20),
-    dict(max_depth=6, min_child_weight=100),
-)
-XGB_MAX_TREES = 600
+# 3 depths x 3 minimum child weights, so a pick can be an interior setting and not only a corner (review R13)
+XGB_GRID = tuple(dict(max_depth=d, min_child_weight=w) for d in (3, 5, 7) for w in (20, 100, 400))
+XGB_MAX_TREES = 800
 XGB_EARLY_STOP = 30
 
 
@@ -98,6 +95,8 @@ class Fitted:
     def importance(self) -> pd.Series:
         """Coefficients (linear models) or gain (trees), indexed by predictor."""
         m = self.model
+        if self.kind == "constant":
+            return m.importance(self.columns)
         if self.kind in ("ridge", "lasso"):
             est = m[-1]
             return pd.Series(np.asarray(est.coef_).ravel(), index=self.columns)
@@ -112,7 +111,7 @@ class Fitted:
 
 def _linear(kind: str, alpha: float):
     est = Ridge(alpha=alpha) if kind == "ridge" else Lasso(alpha=alpha, max_iter=2000, tol=1e-4)
-    return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), est)
+    return make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), est)
 
 
 def fit_regressor(
@@ -186,7 +185,7 @@ def fit_regressor(
                     best, best_score, best_trees = cfg, score, int(m.best_iteration) + 1
             info["tuning"] = trials
             fixed.update(best)
-            n_trees = max(20, int(best_trees * 1.15))        # a little more data than the tuning fit
+            n_trees = max(10, best_trees)                    # the count picked on the inner block (review R13)
         else:
             n_trees = int((params or {}).get("n_estimators", 200))
             if "max_depth" not in fixed:
@@ -201,6 +200,20 @@ def fit_regressor(
 
 # ---------------------------------------------------------------------------
 # classifiers (top-decile task)
+
+class ConstantProbability:
+    """Fallback when the training labels contain one class only: predicts the (smoothed) training rate."""
+
+    def __init__(self, y):
+        y = np.asarray(y, dtype=float)
+        self.p_ = float((y.sum() + 0.5) / (len(y) + 1.0))
+
+    def predict_proba(self, X):
+        return np.column_stack([np.full(len(X), 1.0 - self.p_), np.full(len(X), self.p_)])
+
+    def importance(self, columns):
+        return pd.Series(0.0, index=columns)
+
 
 def fit_classifier(
     kind: str,
@@ -220,9 +233,12 @@ def fit_classifier(
     y = np.asarray(y, dtype="float64")
     rng = np.random.default_rng(seed)
     info: dict = {"kind": kind, "n_train": int(len(y)), "pos_rate": float(np.mean(y))}
+    if len(np.unique(y[np.isfinite(y)])) < 2:                       # one class only: no model can be fit
+        info["fallback"] = "constant probability (single class in the training labels)"
+        return Fitted("constant", ConstantProbability(y[np.isfinite(y)]), cols, info, proba=True)
 
     def logit(c):
-        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(C=c, max_iter=300))
+        return make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), LogisticRegression(C=c, max_iter=300))
 
     if kind == "logit":
         best = 0.1
@@ -232,11 +248,14 @@ def fit_classifier(
             ok = np.isfinite(yi)
             itr = _subsample(tr & ok, max_tune_rows, rng)
             scores = {}
-            for c in LOGIT_CS:
-                m = logit(c).fit(Xi.iloc[itr], yi[itr])
-                scores[c] = float(average_precision_score(yi[va & ok], m.predict_proba(Xi[va & ok])[:, 1]))
-            best = max(scores, key=scores.get)
-            info["tuning_prauc"] = scores
+            if len(np.unique(yi[itr])) < 2 or len(np.unique(yi[va & ok])) < 2:
+                info["tuning_skipped"] = "a tuning block has a single class; default C used"
+            else:
+                for c in LOGIT_CS:
+                    m = logit(c).fit(Xi.iloc[itr], yi[itr])
+                    scores[c] = float(average_precision_score(yi[va & ok], m.predict_proba(Xi[va & ok])[:, 1]))
+                best = max(scores, key=scores.get)
+                info["tuning_prauc"] = scores
         model = logit(best).fit(X, y)
         info["C"] = best
         return Fitted("logit", model, cols, info, proba=True)
@@ -250,9 +269,13 @@ def fit_classifier(
             ok = np.isfinite(yi)
             itr = _subsample(tr & ok, max_tune_rows, rng)
             ev = _subsample(va & ok, max_tune_rows, rng)
+            if len(np.unique(yi[itr])) < 2 or len(np.unique(yi[ev])) < 2:
+                info["tuning_skipped"] = "a tuning block has a single class; 200 trees used"
+                itr = ev = None
+        if tune and itr is not None:
             m = xgb.XGBClassifier(**fixed, n_estimators=XGB_MAX_TREES, early_stopping_rounds=XGB_EARLY_STOP, eval_metric="logloss")
             m.fit(Xi.iloc[itr], yi[itr], eval_set=[(Xi.iloc[ev], yi[ev])], verbose=False)
-            n_trees = max(20, int((int(m.best_iteration) + 1) * 1.15))
+            n_trees = max(10, int(m.best_iteration) + 1)
         model = xgb.XGBClassifier(**fixed, n_estimators=n_trees)
         model.fit(X, y, verbose=False)
         info["n_estimators"] = n_trees
