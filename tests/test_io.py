@@ -97,3 +97,38 @@ def test_minutes_after_the_last_observed_bar_are_outside_the_session(tmp_path):
     assert grid["in_session"].iloc[: 390 + 380].all()
     assert not grid["in_session"].iloc[390 + 380 :].any() and (~grid["in_session"]).sum() == 10
     assert diag["n_out_of_session"] == 10
+
+
+def test_rows_after_the_cutoff_cannot_change_anything_that_is_reported(tmp_path):
+    """Review R17: two fabricated July bid rows must not change counters, diagnostics or the grid of a development load."""
+    trade = [("6/30/21 9:30", 100.0), ("6/30/21 9:31", 101.0)]
+    bid = [("6/30/21 9:30:10", 99.0), ("6/30/21 9:31", 100.0)]
+    write_raw_csv(tmp_path / "A.csv", "A", trade, bid, [("6/30/21 9:30", 101.0)])
+    clean_grid, clean_diag = io.load_asset("A", tmp_path, end_before="2021-07-01")
+    july_bid = bid + [("7/1/21 9:30:20", 150.0), ("7/1/21 9:30:30", 151.0)]       # off-minute and a collision
+    write_raw_csv(tmp_path / "B.csv", "B", trade, july_bid, [("6/30/21 9:30", 101.0)])
+    grid, diag = io.load_asset("B", tmp_path, end_before="2021-07-01")
+    for k in ("n_bid_rows", "dup_bid", "n_off_minute_bid", "last_trade", "n_days_rth"):
+        assert diag[k] == clean_diag[k], k
+    blocks = io.read_blocks(tmp_path / "B.csv", end_before="2021-07-01")
+    assert blocks["bid"].attrs["n_duplicates"] == 0 and blocks["bid"].attrs["n_off_minute"] == 1 and blocks["bid"].index.max() < pd.Timestamp("2021-07-01")
+    assert grid["b_close"].dropna().tolist() == clean_grid["b_close"].dropna().tolist()
+    full = io.read_blocks(tmp_path / "B.csv")                                      # without the cutoff the extra rows do show up
+    assert full["bid"].attrs["n_off_minute"] == 3 and full["bid"].attrs["n_duplicates"] == 1
+
+
+def test_a_minute_collision_keeps_the_chronologically_latest_bar_not_the_last_csv_row(tmp_path):
+    """Review R24: a 09:30:50 bar listed before a 09:30:05 bar in the file; the latest in time must win."""
+    bid = [("1/4/21 9:30:50", 122.0), ("1/4/21 9:30:05", 105.0)]
+    write_raw_csv(tmp_path / "K.csv", "K", [("1/4/21 9:30", 100.0)], bid, [])
+    b = io.read_blocks(tmp_path / "K.csv")["bid"]
+    assert len(b) == 1 and b["close"].iloc[0] == 122.0
+    assert b.attrs["n_minute_collisions"] == 1 and b.attrs["n_exact_duplicates"] == 0
+
+
+def test_exact_duplicates_and_minute_collisions_are_counted_separately(tmp_path):
+    bid = [("1/4/21 9:30:05", 1.0), ("1/4/21 9:30:05", 2.0), ("1/4/21 9:30:40", 3.0)]
+    write_raw_csv(tmp_path / "D2.csv", "D2", [("1/4/21 9:30", 100.0)], bid, [])
+    b = io.read_blocks(tmp_path / "D2.csv")["bid"]
+    assert b.attrs["n_exact_duplicates"] == 1 and b.attrs["n_minute_collisions"] == 1 and b.attrs["n_duplicates"] == 2
+    assert b["close"].iloc[0] == 3.0

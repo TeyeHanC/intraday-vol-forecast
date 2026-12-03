@@ -53,13 +53,24 @@ def parse_timestamps(values: pd.Series) -> pd.Series:
     return out
 
 
-def read_blocks(path: str | Path) -> dict[str, pd.DataFrame]:
+def naive_eastern_cutoff(end_before) -> pd.Timestamp:
+    """``end_before`` (Eastern time; a string, naive or tz-aware Timestamp) as a naive Eastern timestamp."""
+    t = pd.Timestamp(end_before)
+    return t.tz_localize(None) if t.tzinfo is None else t.tz_convert(config.TIMEZONE).tz_localize(None)
+
+
+def read_blocks(path: str | Path, end_before=None) -> dict[str, pd.DataFrame]:
     """Read one asset file and return {'trade','bid','ask'} DataFrames.
 
-    Each frame is indexed by a naive timestamp, sorted, with numeric columns
-    open, close, high, low, value, volume, ticks. Rows with an unparseable
-    timestamp are dropped; duplicate timestamps keep the last row. The number
-    of dropped duplicates is stored in ``frame.attrs['n_duplicates']``.
+    Each frame is indexed by a naive timestamp, sorted, with numeric columns open, close, high, low, value, volume, ticks.
+    Rows with an unparseable timestamp are dropped. If ``end_before`` is given, every row at or after it is dropped as soon as
+    its timestamp is parsed, before numeric parsing, duplicate handling and the counters, so later rows cannot influence
+    anything that is reported (review R17).
+
+    Bars stamped with seconds (09:30:01) are assigned to the minute that contains them (review R6). Rows are first put in
+    chronological order (ties keep file order), so when two bars fall in one minute the chronologically latest one is kept
+    (review R24). ``frame.attrs`` holds ``n_exact_duplicates``, ``n_minute_collisions`` (extra bars in a minute that had
+    different second stamps), ``n_duplicates`` (their sum) and ``n_off_minute`` (bars moved to their minute).
     """
     raw = pd.read_csv(
         path,
@@ -70,25 +81,30 @@ def read_blocks(path: str | Path) -> dict[str, pd.DataFrame]:
         keep_default_na=False,
         na_values=[""],
     )
+    cut = naive_eastern_cutoff(end_before) if end_before is not None else None
     blocks: dict[str, pd.DataFrame] = {}
     for name, start in BLOCK_START.items():
         part = raw.iloc[:, start : start + len(FIELDS)].copy()
         part.columns = FIELDS
         part["date"] = parse_timestamps(part["date"])
         part = part[part["date"].notna()]
+        if cut is not None:
+            part = part[part["date"] < cut]
+        part = part.copy()
         for col in NUMERIC_FIELDS:
             part[col] = pd.to_numeric(part[col], errors="coerce")
-        # Some quote bars are stamped with seconds (09:30:01). A bar belongs to the minute that contains it,
-        # so floor to the minute; otherwise exact-minute alignment silently drops it (review R6).
+        part = part.sort_values("date", kind="stable")                       # chronological, ties keep file order
+        n_exact = int(part["date"].duplicated(keep="last").sum())
         minute = part["date"].dt.floor("min")
         n_off_minute = int((part["date"] != minute).sum())
         part["date"] = minute
-        part = part.sort_values("date", kind="stable")
         n_before = len(part)
-        part = part.drop_duplicates(subset="date", keep="last")     # exact duplicates and two bars in one minute
+        part = part.drop_duplicates(subset="date", keep="last")              # the latest bar of each minute
         part = part.set_index("date")
         part.index.name = "time"
         part.attrs["n_duplicates"] = n_before - len(part)
+        part.attrs["n_exact_duplicates"] = n_exact
+        part.attrs["n_minute_collisions"] = n_before - len(part) - n_exact
         part.attrs["n_off_minute"] = n_off_minute
         blocks[name] = part
     return blocks
@@ -181,13 +197,7 @@ def load_asset(asset: str, raw_dir: Path | None = None, end_before=None) -> tupl
     blocks before anything else is computed, so a development run cannot see the final test period."""
     raw_dir = Path(raw_dir) if raw_dir is not None else config.RAW_DIR
     path = raw_dir / f"{asset}.csv"
-    blocks = read_blocks(path)
-    if end_before is not None:
-        cut = pd.Timestamp(end_before).tz_localize(None) if pd.Timestamp(end_before).tzinfo is None else pd.Timestamp(end_before).tz_convert(config.TIMEZONE).tz_localize(None)
-        for name, frame in blocks.items():
-            attrs = dict(frame.attrs)
-            blocks[name] = frame[frame.index < cut]
-            blocks[name].attrs.update(attrs)
+    blocks = read_blocks(path, end_before=end_before)
     merged = merge_blocks(blocks, asset)
     grid = to_rth_grid(merged)
     return grid, diagnostics(blocks, merged, grid, asset)
