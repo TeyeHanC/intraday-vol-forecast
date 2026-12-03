@@ -1,0 +1,505 @@
+"""Build the result tables and figures from the saved validation runs (reports/results/).
+
+    python scripts/make_tables.py
+
+Reads runs written by scripts/run_experiments.py (and the sweep CSVs of scripts/run_sweeps.py when present),
+writes CSV tables to reports/results/tables/, a markdown digest to reports/results/summary.md and figures to
+reports/figures/. Runs are compared on COMMON rows: for each horizon and fold only the (time, asset) rows that every
+compared run predicted, so pipelines that skip an asset in a fold do not look better or worse by scoring other rows.
+
+Colors: categorical slots 1-3 of the reference palette (validated, docs in the dataviz skill): blue = Ridge,
+orange = Lasso, aqua = XGBoost; the historical-volatility baseline is neutral gray. Every figure has a table
+behind it in reports/results/tables/ (the aqua slot is below 3:1 contrast on the light surface).
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.metrics import precision_recall_curve
+
+from intraday import config, dataset, evaluation as ev, runs, validation
+
+ROOT = Path(__file__).resolve().parents[1]
+TABLES = runs.RESULTS_DIR / "tables"
+FIGS = ROOT / "reports" / "figures"
+FOLDS = {f.name: f for f in validation.make_folds(2021)}
+HORIZONS = config.HORIZONS
+
+SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
+COLOR = {"ridge": "#2a78d6", "lasso": "#eb6834", "xgb": "#1baf7a", "logit": "#2a78d6", "baseline": "#52514e"}
+LABEL = {"ridge": "Ridge", "lasso": "Lasso", "xgb": "XGBoost", "logit": "Logistic", "baseline": "Historical vol."}
+PIPE_LABEL = {"per_asset": "per asset", "pooled": "pooled", "pooled_ids": "pooled + ids", "loao": "leave-one-out"}
+
+
+# ---------------------------------------------------------------------------
+# loading and common rows
+
+def _key(df: pd.DataFrame) -> pd.MultiIndex:
+    return pd.MultiIndex.from_arrays([df.index, df["asset"].astype(str)])
+
+
+def load_all() -> dict[runs.RunSpec, pd.DataFrame]:
+    out = {}
+    for spec, _ in runs.load_specs():
+        p = runs.load_preds(spec)
+        p["asset"] = p["asset"].astype(str)
+        out[spec] = p
+    return out
+
+
+def common(frames: list[pd.DataFrame]) -> list[pd.DataFrame]:
+    keys = [_key(f) for f in frames]
+    inter = functools.reduce(lambda a, b: a.intersection(b), keys)
+    return [f[k.isin(inter)] for f, k in zip(frames, keys)]
+
+
+def group_common(all_runs, select, group_by=("horizon",)) -> dict[tuple, list[tuple[runs.RunSpec, pd.DataFrame]]]:
+    """Runs picked by ``select`` grouped by ``group_by`` fields and by fold, each group cut to common rows;
+    folds of one group are then concatenated per run so a run's frame covers all folds present."""
+    specs = [s for s in all_runs if select(s)]
+    groups: dict[tuple, dict] = {}
+    for s in specs:
+        groups.setdefault(tuple(getattr(s, g) for g in group_by), {}).setdefault(s.fold, []).append(s)
+    out = {}
+    for g, by_fold in groups.items():
+        per_run: dict[runs.RunSpec, list] = {}
+        for fold, ss in by_fold.items():
+            for s, f in zip(ss, common([all_runs[s] for s in ss])):
+                per_run.setdefault((s.exp, s.task, s.model, s.pipeline, s.feature_set, s.horizon), []).append(f.assign(fold=fold))
+        out[g] = [(runs.RunSpec(*k, "all"), pd.concat(v)) for k, v in per_run.items()]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# style
+
+def style():
+    plt.rcParams.update({
+        "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
+        "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
+        "text.color": INK, "axes.titlecolor": INK, "axes.titlesize": 10, "axes.labelsize": 9,
+        "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8, "legend.frameon": False,
+        "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "axes.axisbelow": True,
+        "grid.color": GRID, "grid.linewidth": 0.7, "font.size": 9, "lines.linewidth": 2.0,
+    })
+
+
+def save(fig, name):
+    FIGS.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIGS / name, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    print("figure", name)
+
+
+def table(df: pd.DataFrame, name: str, index=True):
+    TABLES.mkdir(parents=True, exist_ok=True)
+    df.to_csv(TABLES / name, index=index)
+
+
+def md(df: pd.DataFrame, floatfmt="{:.3f}") -> str:
+    d = df.reset_index() if df.index.name or isinstance(df.index, pd.MultiIndex) else df
+    head = "| " + " | ".join(map(str, d.columns)) + " |\n|" + "---|" * len(d.columns) + "\n"
+    rows = ["| " + " | ".join(floatfmt.format(v) if isinstance(v, float) else str(v) for v in r) + " |" for r in d.itertuples(index=False)]
+    return head + "\n".join(rows) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# E1: models x pipelines
+
+def e1_tables(all_runs):
+    g = group_common(all_runs, lambda s: s.exp == "e1")
+    rows = []
+    for (h,), items in g.items():
+        for spec, f in items:
+            rows.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f)})
+    t = pd.DataFrame(rows).sort_values(["H", "model", "pipeline"])
+    table(t, "e1_summary.csv", index=False)
+
+    byfold = []
+    gf = group_common(all_runs, lambda s: s.exp == "e1", group_by=("horizon", "fold"))
+    for (h, fold), items in gf.items():
+        for spec, f in items:
+            m = ev.regression_metrics(f)
+            byfold.append({"H": h, "fold": fold, "model": spec.model, "pipeline": spec.pipeline, "rmse": m["rmse"], "r2_oos": m["r2_oos"], "qlike": m["qlike"], "n": m["n"]})
+    table(pd.DataFrame(byfold).sort_values(["H", "fold", "model", "pipeline"]), "e1_by_fold.csv", index=False)
+    return t, g
+
+
+def fig_r2(t: pd.DataFrame):
+    pipes = ["per_asset", "pooled", "pooled_ids"]
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.4), sharey=True)
+    for ax, h in zip(axes, HORIZONS):
+        d = t[(t.H == h) & (t.model != "baseline")]
+        if d.empty:
+            ax.set_visible(False)
+            continue
+        w = 0.26
+        for j, m in enumerate(["ridge", "lasso", "xgb"]):
+            vals = [d[(d.model == m) & (d.pipeline == p)]["r2_oos"].mean() for p in pipes]
+            ax.bar(np.arange(3) + (j - 1) * (w + 0.02), vals, w, color=COLOR[m], label=LABEL[m], linewidth=0)
+        best = d.loc[d["r2_oos"].idxmax()]
+        ax.set_title(f"H = {h} min\nbest: {LABEL[best.model]}, {PIPE_LABEL[best.pipeline]} ({best.r2_oos:.3f})", loc="left", fontsize=9)
+        ax.set_xticks(range(3), [PIPE_LABEL[p] for p in pipes])
+        ax.axhline(0, color=INK2, linewidth=1.0)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("out-of-sample R² vs historical vol.")
+    fig.suptitle("Gain over the historical-volatility baseline (validation folds 1-4, common rows; 0 = baseline)", x=0.01, ha="left", fontsize=10)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper right", ncol=3, bbox_to_anchor=(0.99, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    save(fig, "fig1_r2_models_pipelines.png")
+
+
+# ---------------------------------------------------------------------------
+# slices
+
+def regimes(long: pd.DataFrame) -> dict[str, pd.Series]:
+    return {name: ev.market_regime(long, f.val_start - pd.Timedelta(minutes=config.GAP_MINUTES)) for name, f in FOLDS.items()}
+
+
+def slice_tables(g, regime_by_fold):
+    pick = [("baseline", "none"), ("ridge", "pooled_ids"), ("lasso", "pooled_ids"), ("xgb", "pooled_ids"), ("xgb", "per_asset"), ("xgb", "pooled")]
+    frames = {}
+    for (h,), items in g.items():
+        for spec, f in items:
+            if (spec.model, spec.pipeline) in pick:
+                parts = []
+                for fold, ff in f.groupby("fold"):
+                    parts.append(ev.add_slices(ff, regime_by_fold[fold]))
+                frames[(h, spec.model, spec.pipeline)] = pd.concat(parts)
+    out = {"asset": [], "tod": [], "regime": []}
+    for (h, m, p), f in frames.items():
+        for by in out:
+            s = ev.slice_metrics(f, by)
+            s.insert(0, "pipeline", p), s.insert(0, "model", m), s.insert(0, "H", h)
+            out[by].append(s.reset_index())
+    for by, parts in out.items():
+        if parts:
+            out[by] = pd.concat(parts)
+            table(out[by], f"slices_{by}.csv", index=False)
+        else:
+            out[by] = pd.DataFrame()
+    return out
+
+
+def fig_tod(sl):
+    d = sl["tod"]
+    if d.empty:
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), sharey=True)
+    for ax, h in zip(axes, HORIZONS):
+        for m, p, lab, ls in (("baseline", "none", "Historical vol.", "--"), ("lasso", "pooled_ids", "Lasso (pooled + ids)", "-"), ("xgb", "pooled_ids", "XGBoost (pooled + ids)", "-")):
+            x = d[(d.H == h) & (d.model == m) & (d.pipeline == p)].sort_values("tod")
+            if len(x):
+                ax.plot(range(len(x)), x["rmse"], color=COLOR[m], linestyle=ls, label=lab)
+                labels = list(x["tod"])
+        ax.set_title(f"H = {h} min", loc="left")
+        if "labels" in dir():
+            ax.set_xticks(range(0, len(labels), 2), labels[::2], rotation=45)
+    axes[0].set_ylabel("RMSE of log volatility")
+    axes[0].legend(loc="upper right")
+    fig.suptitle("Error through the trading day (30-minute buckets, start time)", x=0.01, ha="left", fontsize=10)
+    fig.tight_layout()
+    save(fig, "fig2_error_by_time_of_day.png")
+
+
+def fig_assets(sl):
+    d = sl["asset"]
+    if d.empty:
+        return
+    h = 15
+    a = d[(d.H == h) & (d.model == "xgb") & (d.pipeline == "pooled_ids")].set_index("asset")["r2_oos"]
+    b = d[(d.H == h) & (d.model == "xgb") & (d.pipeline == "per_asset")].set_index("asset")["r2_oos"]
+    if a.empty:
+        return
+    order = a.sort_values().index
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.6), gridspec_kw={"width_ratios": [1.3, 1]})
+    y = np.arange(len(order))
+    ax.scatter(a[order], y, color=COLOR["xgb"], s=36, label="pooled + ids", zorder=3)
+    if not b.empty:
+        ax.scatter(b.reindex(order), y, color=COLOR["ridge"], s=36, label="per asset", zorder=3, marker="D")
+    ax.set_yticks(y, order)
+    ax.axvline(0, color=INK2, linewidth=1.0)
+    ax.set_xlabel("out-of-sample R² vs historical vol.")
+    ax.set_title("XGBoost by asset, H = 15 min", loc="left")
+    ax.legend(loc="lower right")
+    piv = d[(d.model == "xgb") & (d.pipeline == "pooled_ids")].pivot(index="asset", columns="H", values="r2_oos").reindex(order[::-1])
+    im = ax2.imshow(piv.to_numpy(), cmap="Blues", aspect="auto", vmin=0, vmax=max(0.6, np.nanmax(piv.to_numpy())))
+    ax2.set_xticks(range(piv.shape[1]), [f"{c} min" for c in piv.columns])
+    ax2.set_yticks(range(piv.shape[0]), piv.index)
+    ax2.grid(False)
+    for i in range(piv.shape[0]):
+        for j in range(piv.shape[1]):
+            v = piv.iloc[i, j]
+            if np.isfinite(v):
+                ax2.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7, color=INK if v < 0.35 else "#fcfcfb")
+    ax2.set_title("XGBoost pooled + ids, R² by horizon", loc="left")
+    fig.tight_layout()
+    save(fig, "fig3_by_asset.png")
+
+
+def fig_regime(sl):
+    d = sl["regime"]
+    if d.empty:
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), sharey=True)
+    names = {0: "calm", 1: "middle", 2: "turbulent"}
+    for ax, h in zip(axes, HORIZONS):
+        w = 0.26
+        for j, m in enumerate(["ridge", "lasso", "xgb"]):
+            x = d[(d.H == h) & (d.model == m) & (d.pipeline == "pooled_ids")].sort_values("regime")
+            if len(x):
+                ax.bar(x["regime"].astype(int) + (j - 1) * (w + 0.02), x["r2_oos"], w, color=COLOR[m], label=LABEL[m], linewidth=0)
+        ax.set_xticks(range(3), [names[i] for i in range(3)])
+        ax.set_title(f"H = {h} min", loc="left")
+        ax.axhline(0, color=INK2, linewidth=1.0)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("out-of-sample R² vs historical vol.")
+    axes[0].legend(loc="lower left")
+    fig.suptitle("By market-volatility regime (terciles of the cross-asset mean past volatility; pooled + ids)", x=0.01, ha="left", fontsize=10)
+    fig.tight_layout()
+    save(fig, "fig4_by_regime.png")
+
+
+# ---------------------------------------------------------------------------
+# E2 ablation
+
+def ablation(all_runs):
+    def sel(s):
+        return (s.exp == "e2") or (s.exp == "e1" and s.pipeline == "pooled_ids" and s.model in ("lasso", "xgb"))
+    g = group_common(all_runs, sel)
+    rows = []
+    for (h,), items in g.items():
+        for spec, f in items:
+            m = ev.regression_metrics(f)
+            rows.append({"H": h, "model": spec.model, "features": spec.feature_set, **{k: m[k] for k in ("n", "rmse", "r2_oos", "qlike", "spearman")}})
+    if not rows:
+        return pd.DataFrame()
+    t = pd.DataFrame(rows).sort_values(["H", "model", "features"])
+    table(t, "e2_ablation.csv", index=False)
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), sharey=True)
+    for ax, h in zip(axes, HORIZONS):
+        w = 0.34
+        for j, m in enumerate(["lasso", "xgb"]):
+            x = t[(t.H == h) & (t.model == m)].set_index("features").reindex(["T", "TQ", "ALL"])
+            ax.bar(np.arange(3) + (j - 0.5) * (w + 0.02), x["r2_oos"], w, color=COLOR[m], label=LABEL[m], linewidth=0)
+        ax.set_xticks(range(3), ["trade only", "+ quotes", "+ cross-asset"])
+        ax.set_title(f"H = {h} min", loc="left")
+        ax.axhline(0, color=INK2, linewidth=1.0)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("out-of-sample R² vs historical vol.")
+    axes[0].legend(loc="lower right")
+    fig.suptitle("Do quote and cross-asset predictors add to trade data? (pooled + ids)", x=0.01, ha="left", fontsize=10)
+    fig.tight_layout()
+    save(fig, "fig5_ablation.png")
+    return t
+
+
+# ---------------------------------------------------------------------------
+# E5 classification
+
+def classification(all_runs):
+    g = group_common(all_runs, lambda s: s.exp == "e5")
+    rows, curves, cal = [], {}, []
+    for (h,), items in g.items():
+        for spec, f in items:
+            f = f[f["y"].notna()]
+            m = ev.classification_metrics(f, probability=spec.model != "baseline")
+            rows.append({"H": h, "model": spec.model, **m})
+            p, r, _ = precision_recall_curve(f["y"], f["pred"])
+            curves[(h, spec.model)] = (r, p)
+            if spec.model != "baseline":
+                c = ev.calibration_table(f["y"].to_numpy(), f["pred"].to_numpy())
+                c.insert(0, "model", spec.model), c.insert(0, "H", h)
+                cal.append(c)
+    if not rows:
+        return pd.DataFrame()
+    t = pd.DataFrame(rows).sort_values(["H", "model"])
+    table(t, "e5_classification.csv", index=False)
+    if cal:
+        table(pd.concat(cal), "e5_calibration.csv", index=False)
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8))
+    h = 15
+    for m in ("baseline", "logit", "xgb"):
+        if (h, m) in curves:
+            axes[0].plot(*curves[(h, m)], color=COLOR[m], label=LABEL[m], linestyle="--" if m == "baseline" else "-")
+    pos = t[t.H == h]["pos_rate"].mean() if (t.H == h).any() else np.nan
+    axes[0].axhline(pos, color=GRID, linewidth=1.2)
+    axes[0].set_xlabel("recall"), axes[0].set_ylabel("precision")
+    axes[0].set_title(f"Top-decile volatility, H = {h} min: precision-recall\n(gray line = share of high-volatility rows in validation: {pos:.3f})", loc="left", fontsize=9)
+    axes[0].legend(loc="upper right")
+    for m in ("logit", "xgb"):
+        c = pd.concat(cal) if cal else pd.DataFrame()
+        c = c[(c.H == h) & (c.model == m)] if len(c) else c
+        if len(c):
+            axes[1].plot(c["mean_pred"], c["observed"], color=COLOR[m], marker="o", markersize=5, label=LABEL[m])
+    top = max([axes[1].get_xlim()[1], axes[1].get_ylim()[1]])
+    axes[1].plot([0, top], [0, top], color=INK2, linewidth=1.0, linestyle=":")
+    axes[1].set_xlim(0, top), axes[1].set_ylim(0, top)
+    axes[1].set_xlabel("mean predicted probability"), axes[1].set_ylabel("observed frequency")
+    axes[1].set_title("Calibration (10 equal-count bins)", loc="left")
+    axes[1].legend(loc="upper left")
+    fig.tight_layout()
+    save(fig, "fig6_classification.png")
+    return t
+
+
+# ---------------------------------------------------------------------------
+# leave-one-asset-out
+
+def loao(all_runs):
+    loao_specs = [s for s in all_runs if s.exp == "loao"]
+    if not loao_specs:
+        return pd.DataFrame()
+    rows = []
+    for ls in loao_specs:
+        fold, h = ls.fold, ls.horizon
+        comps = [(ls, all_runs[ls])]
+        for s in all_runs:
+            if s.exp == "e1" and s.horizon == h and s.fold == fold and s.model == ls.model and s.pipeline in ("pooled", "pooled_ids", "per_asset"):
+                comps.append((s, all_runs[s]))
+        fr = common([f for _, f in comps])
+        for (s, _), f in zip(comps, fr):
+            for a, ff in f.groupby("asset"):
+                m = ev.regression_metrics(ff)
+                rows.append({"model": ls.model, "pipeline": s.pipeline, "asset": a, "rmse": m["rmse"], "r2_oos": m["r2_oos"], "n": m["n"]})
+    t = pd.DataFrame(rows)
+    table(t, "loao.csv", index=False)
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2), sharex=True)
+    for ax, model in zip(axes, ("lasso", "xgb")):
+        d = t[t.model == model].pivot(index="asset", columns="pipeline", values="r2_oos")
+        if "loao" not in d or "pooled" not in d:
+            continue
+        order = d["loao"].sort_values().index
+        y = np.arange(len(order))
+        ax.scatter(d.loc[order, "pooled"], y, color=COLOR[model], s=34, label="pooled, asset seen in training", zorder=3)
+        ax.scatter(d.loc[order, "loao"], y, color=INK2, s=34, marker="D", label="leave-one-asset-out", zorder=3)
+        ax.set_yticks(y, order)
+        ax.axvline(0, color=INK2, linewidth=1.0)
+        ax.set_title(f"{LABEL[model]}, H = 15 min, June", loc="left")
+        ax.set_xlabel("out-of-sample R² vs historical vol.")
+        ax.legend(loc="lower right")
+    fig.tight_layout()
+    save(fig, "fig7_leave_one_asset_out.png")
+    return t
+
+
+# ---------------------------------------------------------------------------
+# fits, features, sweeps
+
+def fits_tables():
+    rows, feats = [], []
+    for spec, meta in runs.load_specs():
+        if spec.exp not in ("e1", "e2", "e5"):
+            continue
+        fits = meta["fits"]
+        rows.append({"exp": spec.exp, "task": spec.task, "model": spec.model, "pipeline": spec.pipeline, "features": spec.feature_set,
+                     "H": spec.horizon, "fold": spec.fold, "seconds": meta["seconds"], "n_fits": len(fits),
+                     "alpha": np.mean([f["alpha"] for f in fits if "alpha" in f]) if any("alpha" in f for f in fits) else np.nan,
+                     "n_nonzero": np.mean([f["n_nonzero"] for f in fits if "n_nonzero" in f]) if any("n_nonzero" in f for f in fits) else np.nan,
+                     "max_depth": np.mean([f["max_depth"] for f in fits if "max_depth" in f]) if any("max_depth" in f for f in fits) else np.nan,
+                     "n_trees": np.mean([f["n_estimators"] for f in fits if "n_estimators" in f]) if any("n_estimators" in f for f in fits) else np.nan})
+        if spec.model == "lasso" and spec.pipeline == "pooled_ids" and spec.exp == "e1":
+            for f in fits:
+                for k, v in (f.get("importance") or {}).items():
+                    feats.append({"H": spec.horizon, "fold": spec.fold, "feature": k, "coef": v})
+    if rows:
+        t = pd.DataFrame(rows).sort_values(["model", "pipeline", "H", "fold"])
+        table(t, "fits.csv", index=False)
+        agg = t[t.exp == "e1"].groupby(["model", "pipeline"]).agg(seconds_per_run=("seconds", "mean"), alpha=("alpha", "mean"), n_nonzero=("n_nonzero", "mean"), max_depth=("max_depth", "mean"), n_trees=("n_trees", "mean"))
+        table(agg, "fits_summary.csv")
+    else:
+        agg = pd.DataFrame()
+    if feats:
+        f = pd.DataFrame(feats)
+        s = f.groupby(["H", "feature"]).agg(share_nonzero=("coef", lambda x: float((x != 0).mean())), mean_abs_coef=("coef", lambda x: float(np.abs(x).mean()))).reset_index()
+        table(s.sort_values(["H", "mean_abs_coef"], ascending=[True, False]), "lasso_features.csv", index=False)
+    return agg
+
+
+def fig_sweeps():
+    lin, xg = runs.RESULTS_DIR / "sweeps_linear.csv", runs.RESULTS_DIR / "sweeps_xgb.csv"
+    if lin.exists():
+        d = pd.read_csv(lin)
+        fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.4))
+        for m in ("ridge", "lasso"):
+            x = d[d.model == m]
+            axes[0].plot(x["alpha"], x["val_rmse"], color=COLOR[m], marker="o", markersize=4, label=LABEL[m])
+        axes[0].set_xscale("log"), axes[0].set_xlabel("regularization strength (alpha)"), axes[0].set_ylabel("validation RMSE (June, H = 15)")
+        axes[0].legend(loc="upper left")
+        x = d[d.model == "lasso"]
+        axes[1].plot(x["alpha"], x["nonzero"], color=COLOR["lasso"], marker="o", markersize=4)
+        axes[1].set_xscale("log"), axes[1].set_xlabel("Lasso alpha"), axes[1].set_ylabel("predictors kept")
+        fig.tight_layout()
+        save(fig, "fig8_regularization.png")
+    if xg.exists():
+        d = pd.read_csv(xg)
+        params = list(d["param"].unique())
+        fig, axes = plt.subplots(2, 4, figsize=(11.5, 5.2), sharey=True)
+        for ax, p in zip(axes.ravel(), params):
+            x = d[(d.param == p) & (d.n_trees == d.n_trees.max())].sort_values("value")
+            ax.plot(range(len(x)), x["val_rmse"], color=COLOR["xgb"], marker="o", markersize=5)
+            ax.set_xticks(range(len(x)), [f"{v:g}" for v in x["value"]])
+            ax.set_title(p, loc="left", fontsize=9)
+        ax = axes.ravel()[len(params)]
+        base = d[d.is_base].sort_values("n_trees")
+        ax.plot(base["n_trees"], base["val_rmse"], color=COLOR["xgb"], marker="o", markersize=5)
+        ax.set_title("number of trees (base setting)", loc="left", fontsize=9)
+        for ax in axes.ravel()[len(params) + 1 :]:
+            ax.set_visible(False)
+        axes[0, 0].set_ylabel("validation RMSE")
+        axes[1, 0].set_ylabel("validation RMSE")
+        fig.suptitle("XGBoost, one setting changed at a time (pooled + ids, H = 15, June, 400 trees)", x=0.01, ha="left", fontsize=10)
+        fig.tight_layout()
+        save(fig, "fig9_xgboost_sweeps.png")
+
+
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    style()
+    all_runs = load_all()
+    print(len(all_runs), "runs loaded")
+    if not all_runs:
+        return
+    t, g = e1_tables(all_runs)
+    long = dataset.stack(dataset.attach_cross(dataset.load_own()))
+    sl = slice_tables(g, regimes(long))
+    fig_r2(t), fig_tod(sl), fig_assets(sl), fig_regime(sl)
+    abl = ablation(all_runs)
+    clf = classification(all_runs)
+    lo = loao(all_runs)
+    fit_agg = fits_tables()
+    fig_sweeps()
+
+    parts = ["# Validation results\n\nGenerated by `scripts/make_tables.py` from the saved runs (validation folds 1-4; the final July test is not used).\n"
+             "All comparisons use common rows. OOS R² is relative to the historical-volatility baseline (0 = baseline).\n"]
+    summ = t[t.model != "baseline"][["H", "model", "pipeline", "n", "mae", "rmse", "r2_oos", "qlike", "spearman"]]
+    base = t[t.model == "baseline"][["H", "n", "mae", "rmse", "qlike"]].drop_duplicates("H")
+    parts += ["\n## Historical-volatility baseline\n", md(base), "\n## Models x pipelines (E1)\n", md(summ)]
+    if len(abl):
+        parts += ["\n## Feature-set ablation (E2)\n", md(abl)]
+    if len(clf):
+        parts += ["\n## Top-decile classification (E5)\n", md(clf)]
+    if len(lo):
+        parts += ["\n## Leave-one-asset-out, H = 15, June\n", md(lo.groupby(["model", "pipeline"])[["rmse", "r2_oos"]].mean().reset_index())]
+    if len(fit_agg):
+        parts += ["\n## Fit time and chosen settings (E1, mean per run)\n", md(fit_agg.reset_index())]
+    (runs.RESULTS_DIR / "summary.md").write_text("\n".join(parts))
+    print("wrote summary.md")
+
+
+if __name__ == "__main__":
+    main()
