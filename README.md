@@ -1,0 +1,61 @@
+# Forecasting Intraday Volatility from Trade and Quote Activity
+
+IEOR E4525 final project (Fall 2026). Multi-asset comparison of regularized
+regression and gradient-boosted trees for predicting short-horizon realized
+volatility from one-minute trade, bid and ask data for 17 US equities.
+
+**Read these first**
+
+- [docs/GOALS.md](docs/GOALS.md): goals, milestones and what is done. Update it whenever status changes.
+- [docs/QUESTIONS.md](docs/QUESTIONS.md): the question matrix. Open decisions, research questions mapped to experiments, and unanswered questions for the instructor.
+
+## Task in one paragraph
+
+For each asset and each minute `t` in regular trading hours, predict
+`y = log(RV_{t,H} + eps)` for `H` in {5, 15, 30} minutes, where
+`RV_{t,H} = sqrt(sum_{j=1..H} r_{t+j}^2)` and `r` is the one-minute log return.
+Secondary task: classify whether `RV_{t,H}` is in the top decile of its
+(training-period) distribution. Models: historical-volatility baseline,
+Ridge/Lasso, XGBoost, each trained per asset, pooled, and pooled with asset
+identifiers and normalized features. Validation is walk-forward in time with a
+gap of at least `H` minutes, plus a leave-one-asset-out experiment.
+
+## Layout
+
+```
+src/intraday/    importable package (io, targets, features, validation, models, evaluation)
+tests/           pytest tests, run on small synthetic data (no raw data needed)
+scripts/         command-line entry points
+notebooks/       exploration only; logic lives in src/
+data/raw/        the 17 course CSVs (git-ignored)
+data/interim/    parsed and merged per-asset minute bars (git-ignored)
+data/processed/  feature matrices (git-ignored)
+reports/         report sources and figures
+docs/            goals, question matrix, decisions
+```
+
+## Setup
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+macOS only: XGBoost needs the OpenMP runtime. The permanent fix is
+`brew install libomp`. Without Homebrew's copy, `source scripts/env.sh` points
+the loader at the copy inside a local conda install (edit the path if yours differs).
+
+Put the raw CSVs from `intraday.zip` in `data/raw/` (one file per asset, for
+example `data/raw/TSLA.csv`).
+
+```bash
+.venv/bin/python -m pytest
+```
+
+## Workflow rules
+
+- No row-level random splits anywhere. Only time-ordered folds with a gap.
+- Every feature at time `t` uses information at or before `t` only.
+- Scaling, feature selection and tuning are fit on the training part of each fold only.
+- Logic goes in `src/intraday/`, not in notebooks.
+- Small commits, one topic each. Record decisions in `docs/QUESTIONS.md`.

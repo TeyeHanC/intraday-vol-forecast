@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+.pip_install.log
+
+# Data is large (about 225 MB raw) and comes from the course; never commit it.
+data/raw/*
+data/interim/*
+data/processed/*
+!data/*/.gitkeep
+
+# Generated artefacts
+reports/*.pdf
+reports/figures/
+*.parquet
