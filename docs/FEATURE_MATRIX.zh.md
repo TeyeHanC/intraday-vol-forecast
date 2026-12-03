@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 49 项，已完成 46 项，进行中 3 项，未开始 0 项。
+进度：共 49 项，已完成 47 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -71,7 +71,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F46 | 运行和数据的身份：哈希包含验证代码和原始文件指纹，原子写入，生成的表先清空并盖版本章 | 6 | `version.py`, `runs.py`, `make_tables.py` | `test_stage_and_version` | R18 | Claude | 已完成（待复核） | commit tagged `[F46]` |
 | F47 | 扫描脚本改用 FoldPrep 修复；最终脚本在预留前校验冻结选择、载入对应窗口的数据集、用唯一名字归档标记 | 6, 7 | `run_sweeps.py`, `run_final.py` | `test_run_final`, `test_sweeps` | R19, R20 | Claude | 已完成（待复核） | commit tagged `[F47]` |
 | F48 | 价格类特征遵守交易时段掩码；增加基线窗口真实收益数的审计字段；去掉 10 棵树下限；增加“丢弃 prepare 结果就会失败”的测试 | 3, 7 | `features.price_vol`, `targets.build_targets`, `models.py`, `make_tables.py` | `test_features`, `test_targets`, `test_models` | R21, R22, R13 | Claude | 已完成（待复核） | commit tagged `[F48]` |
-| F49 | 更正冒烟结果的叙述、报告和回应的措辞、README 重跑说明 | all | `docs/reviews/`, `reports/report.md`, `README.md` |  | R25, R24, R14 | Claude | 进行中 |  |
+| F49 | 更正冒烟结果的叙述、报告和回应的措辞、README 重跑说明 | all | `docs/reviews/`, `reports/report.md`, `README.md` |  | R25, R24, R14 | Claude | 已完成（待复核） | commit tagged `[F49]` |
 
 ---
 

@@ -123,7 +123,10 @@ def run_fold(
                 continue
             p, fit = _fit_predict(Ftr[m_tr], Fva[m_va], cols, horizon, task, kind, False, categories, **fit_kw)
             pred[m_va] = p
-            infos.append({"asset": a, **fit.info})
+            info = {"asset": a, **fit.info}
+            if kind == "lasso":
+                info["selected_features"] = fit.importance().loc[lambda coef: coef != 0].index.tolist()    # names, not only the count
+            infos.append(info)
         out, infos = finish(pred, infos)
         return out.dropna(subset=["pred"]), infos
 

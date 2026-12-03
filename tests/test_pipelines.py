@@ -103,3 +103,10 @@ def test_loao_never_uses_the_held_out_asset_in_training(own):
     wrecked["B"].loc[tr, :] = wrecked["B"].loc[tr, :] * 3.0
     pred2, _ = pipelines.run_loao(wrecked, FOLD, 15, "ridge", "B", **FAST)
     np.testing.assert_allclose(pred["pred"].to_numpy(), pred2["pred"].to_numpy(), rtol=1e-6)
+
+
+def test_per_asset_lasso_records_which_features_it_kept(long):
+    pred, infos = pipelines.run_fold(long, FOLD, 15, "lasso", "per_asset", **FAST)
+    assert len(infos) == 3
+    for i in infos:
+        assert isinstance(i["selected_features"], list) and len(i["selected_features"]) == i["n_nonzero"]

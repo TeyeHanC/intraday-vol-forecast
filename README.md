@@ -72,7 +72,7 @@ Step by step (each is resumable or fast):
 | tables and figures | `python scripts/make_tables.py` | `reports/results/tables/`, `summary.md`, `reports/figures/` |
 | final July test, once | `python scripts/run_final.py --confirm-frozen` | `reports/results/final/` |
 
-The final test needs `reports/final_choice.json` (chosen model and pipeline per horizon) and refuses a second run.
+The final test needs `reports/final_choice.json` (model, pipeline and optional feature set or window per horizon; it is validated before anything is reserved), requires `--confirm-frozen`, writes a `STARTED.json` marker before July is read, and refuses a second run. A repeat needs the explicit `--allow-rerun` flag; earlier markers are archived under unique names, never overwritten.
 The report is `reports/report.md`.
 
 ## Workflow rules

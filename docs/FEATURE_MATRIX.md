@@ -66,7 +66,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F46 | Run and data identity: validation code and raw-file fingerprint in the hashes, atomic payload writes, generated tables cleared and stamped | 6 | `version.py`, `runs.py`, `make_tables.py` |  | `test_stage_and_version` | R18 | Claude | DONE (needs review) | commit tagged `[F46]` |
 | F47 | Sweeps repaired on `FoldPrep`; the final script validates the frozen choice before reserving, loads the frozen window data set, and archives markers under unique names | 6, 7 | `run_sweeps.py`, `run_final.py` |  | `test_run_final`, `test_sweeps` | R19, R20 | Claude | DONE (needs review) | commit tagged `[F47]` |
 | F48 | Price-derived predictors respect the session mask; audit field with the true count of baseline returns; no 10-tree floor; tests that fail when a prepare callback result is discarded | 3, 7 | `features.price_vol`, `targets.build_targets`, `models.py`, `make_tables.py` |  | `test_features`, `test_targets`, `test_models` | R21, R22, R13 | Claude | DONE (needs review) | commit tagged `[F48]` |
-| F49 | Corrected smoke-run narrative, report and response wording, README rerun note | all | `docs/reviews/`, `reports/report.md`, `README.md` |  |  | R25, R24, R14 | Claude | WIP | |
+| F49 | Corrected smoke-run narrative, report and response wording, README rerun note | all | `docs/reviews/`, `reports/report.md`, `README.md` |  |  | R25, R24, R14 | Claude | DONE (needs review) | commit tagged `[F49]` |
 
 ---
 

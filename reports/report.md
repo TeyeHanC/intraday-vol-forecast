@@ -83,17 +83,17 @@ All models are compared on **common rows**: for each horizon and fold, only the 
 - **Rolling high-low range.** The highest high minus the lowest low over the last k minutes (we divide by the price). A range-based volatility proxy
   that also uses information inside the minute bars.
 - **Pooled model.** One model fitted on the stacked rows of all assets, instead of one model per asset. It has more data and tests whether patterns transfer between assets.
-- **Asset-specific normalized features.** Each predictor is rescaled with the mean and standard deviation of that asset in the training period, so
+- **Asset-specific normalized features.** The selected price, activity, quote and peer predictors are rescaled with the mean and standard deviation of that asset in the fit rows, so
   assets with different volume or volatility levels become comparable; asset indicators let the model recover level differences.
 - **MAE, RMSE** on log volatility, and **out-of-sample R2 relative to the baseline**: 1 - SSE(model) / SSE(baseline). Zero means no better than the
   historical-volatility rule; one means perfect.
 - **QLIKE.** A loss for variance forecasts. With realized variance v = RV^2 and forecast h, QLIKE = v/h - log(v/h) - 1. It is zero when h = v, penalizes
   under-forecasts more than over-forecasts of the same ratio. It is one of the losses (with squared error on variances) whose ranking of competing forecasts is preserved when the realized variance is only a noisy proxy for the true one (Patton, 2011); that robustness assumes the forecasts and the proxy are both on the variance scale, as here.
-  We use h = (exp(prediction) - eps)^2, and floor both variances at 1e-12.
+  We use h = max(exp(prediction) - eps, 0)^2, and floor both variances at 1e-12.
 - **Rank correlation.** Spearman correlation between predicted and realized log volatility: the correlation of their ranks, so only the ordering matters.
 - **PR-AUC.** Area under the precision-recall curve (average precision) for the rare top-decile class. A model with no skill scores the share of positive rows, not 0.5.
 - **Recall among the highest-volatility intervals.** The share of true top-decile rows found when the 10% of rows with the highest score are flagged (we also report precision at that point).
-- **Calibration.** Whether predicted probabilities match observed frequencies: a reliability table over ten equal-count bins, the expected calibration error (weighted mean gap) and the Brier score.
+- **Calibration.** Whether predicted probabilities match observed frequencies: a reliability table over up to ten probability-quantile bins (identical probabilities stay in one bin), the expected calibration error (weighted mean gap) and the Brier score.
 - **Ridge and Lasso.** Both shrink coefficients; Ridge (L2 penalty) shrinks them smoothly, Lasso (L1) sets many exactly to zero and so selects predictors. The strength alpha is the key choice.
 - **XGBoost settings.** Number of trees; learning rate (shrinks each tree's contribution); maximum depth; minimum child weight (the minimum sum of second-derivative weights in a leaf, which for squared error is a minimum number of rows); row and column subsampling per tree; L2 (lambda) and L1 (alpha) penalties on leaf weights.
 
