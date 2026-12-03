@@ -56,12 +56,13 @@ def _fit_predict(Ftr: pd.DataFrame, Fva: pd.DataFrame, cols, horizon, task, kind
     def make(mask):
         return FoldPrep(cols, horizon, task, normalize, categories).fit(Ftr, mask)
 
-    prep = make(np.ones(len(Ftr), dtype=bool))
-    X, y = prep.transform(Ftr), prep.target(Ftr).to_numpy()
+    all_rows = np.ones(len(Ftr), dtype=bool)
+    prep = make(all_rows)
+    X, y = prep.transform(Ftr, fit_rows=all_rows), prep.target(Ftr).to_numpy()      # training rows: historical baseline
 
     def prepare(fit_mask):
-        p = make(fit_mask)
-        return p.transform(Ftr), p.target(Ftr).to_numpy()
+        p = make(fit_mask)                                    # inner-fit days build the baseline and the statistics,
+        return p.transform(Ftr, fit_rows=fit_mask), p.target(Ftr).to_numpy()   # inner-validation rows get the frozen one
 
     fit = _fit(task, kind, X, y, Ftr.index, prepare=prepare, **fit_kw)
     return fit.predict(prep.transform(Fva)), fit

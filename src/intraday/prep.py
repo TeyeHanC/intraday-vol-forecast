@@ -4,8 +4,12 @@ Three things depend on the data: the time-of-day volume baseline, the per-asset 
 top-decile thresholds. ``FoldPrep.fit(frame, fit_mask)`` learns them from the rows where ``fit_mask`` is true and
 ``transform`` applies them to any rows. The same class is used for the outer fold (fit on the training rows) and,
 through the ``prepare`` callback of ``models.fit_*``, inside the inner tuning split (fit on the inner-fit days only),
-so the days that score a candidate never influence the candidate's preprocessing (review R1). The time-of-day
-baseline is frozen on the fit rows instead of updating through validation days (review R2, decision D19).
+so the days that score a candidate never influence the candidate's preprocessing (review R1).
+
+The time-of-day volume baseline has two forms (review R2, R15, decision D19). Rows that are in the fit set get, as their
+baseline, the mean over strictly EARLIER fit days of the same asset and time bucket, so a training row's predictor never
+depends on later bars. Rows that are scored (validation, or the inner-validation block) get the baseline frozen on all fit
+days. Both are built from fit rows only, and the normalizer is fit on the historical form that the model is trained on.
 """
 
 from __future__ import annotations
@@ -64,14 +68,27 @@ class FoldPrep:
         self.horizon, self.task, self.normalize, self.categories = horizon, task, normalize, list(categories)
 
     # -- helpers
-    def _tod(self, frame: pd.DataFrame) -> np.ndarray:
+    def _frozen_tod(self, frame: pd.DataFrame) -> np.ndarray:
+        """Baseline frozen on all fit rows (used for rows that are scored)."""
         idx = pd.MultiIndex.from_arrays([frame["asset"].astype(str).to_numpy(), (frame["mso"].to_numpy() // features.TOD_BUCKET).astype(int)])
-        base = self.tod_.reindex(idx).to_numpy()
-        return frame["lvol_ma_5"].to_numpy(dtype="float64") - base
+        return np.array(self.tod_.reindex(idx).to_numpy(), dtype="float64")     # a writable copy
 
-    def _base(self, frame: pd.DataFrame) -> pd.DataFrame:
+    @staticmethod
+    def _historical_tod(rows: pd.DataFrame) -> np.ndarray:
+        """For each row, the mean of lvol_ma_5 over strictly earlier days of the same asset and time bucket among rows
+        (NaN until about five days of a bucket exist). Uses no bar later than the row's own day."""
+        a = rows["asset"].astype(str).to_numpy()
+        b = (rows["mso"].to_numpy() // features.TOD_BUCKET).astype(int)
+        day = rows.index.normalize()
+        d = pd.DataFrame({"a": a, "b": b, "day": day, "y": rows["lvol_ma_5"].to_numpy(dtype="float64")})
+        g = d.groupby(["a", "b", "day"])["y"].agg(["sum", "count"]).sort_index()
+        prior = g.groupby(level=[0, 1]).cumsum() - g                     # sums and counts of earlier days only
+        base = (prior["sum"] / prior["count"].where(prior["count"] > 0)).where(prior["count"] >= TOD_MIN_ROWS)
+        return base.reindex(pd.MultiIndex.from_arrays([a, b, day])).to_numpy()
+
+    def _base(self, frame: pd.DataFrame, tod: np.ndarray) -> pd.DataFrame:
         X = frame[self.columns].copy()
-        X["lvol_tod"] = self._tod(frame).astype("float32")
+        X["lvol_tod"] = (frame["lvol_ma_5"].to_numpy(dtype="float64") - tod).astype("float32")
         return X
 
     # -- fit / transform
@@ -84,15 +101,21 @@ class FoldPrep:
         self.tod_ = g["mean"].where(g["count"] >= TOD_MIN_ROWS)
         self.tod_.index = self.tod_.index.set_names(["asset", "bucket"])
         if self.normalize:
-            X0 = self._base(fit)
+            X0 = self._base(fit, self._historical_tod(fit))          # the form the model is trained on
             self.norm_ = AssetNormalizer(normalizer_columns(list(X0.columns))).fit(X0, fit["asset"])
         if self.task == "clf":
             rv = fit[f"rv_{self.horizon}"]
             self.thr_ = rv.groupby(a).quantile(config.HIGH_VOL_QUANTILE)       # per asset, fit rows only (D1)
         return self
 
-    def transform(self, frame: pd.DataFrame) -> pd.DataFrame:
-        X = self._base(frame)
+    def transform(self, frame: pd.DataFrame, fit_rows=None) -> pd.DataFrame:
+        """Predictors for frame. Rows flagged in fit_rows (a boolean mask over frame) are fit rows and get the
+        historical baseline; all other rows get the frozen one. With fit_rows=None every row is scored (frozen)."""
+        tod = self._frozen_tod(frame)
+        if fit_rows is not None:
+            fr = np.asarray(fit_rows, dtype=bool)
+            tod[fr] = self._historical_tod(frame[fr])
+        X = self._base(frame, tod)
         if self.normalize:
             X = self.norm_.transform(X, frame["asset"])
             ids = pd.get_dummies(pd.Categorical(frame["asset"].astype(str), categories=self.categories), dtype="float32")

@@ -96,3 +96,47 @@ def test_a_gap_shorter_than_the_horizon_is_refused(long):
     fold = pipelines.validation.make_folds(2021)[0]
     with pytest.raises(ValueError, match="shorter than the horizon"):
         pipelines._masks(long, fold, 30, 15)
+
+
+def test_a_training_rows_baseline_never_uses_later_bars(long, cols):
+    """Review R15: change only LATER fit days; an earlier training row's time-of-day predictor must not move."""
+    fit = _fit_mask(long, n_days=10)
+    days = np.sort(long.index.normalize().unique())
+    p = prep.FoldPrep(cols, H, "reg", False, long["asset"].cat.categories)
+    a = p.fit(long, fit).transform(long[fit], fit_rows=np.ones(fit.sum(), bool))["lvol_tod"]
+    changed = long.copy()
+    later = np.asarray(long.index.normalize() >= days[7]) & fit
+    changed.loc[later, "lvol_ma_5"] = changed.loc[later, "lvol_ma_5"] + 50.0
+    b = prep.FoldPrep(cols, H, "reg", False, long["asset"].cat.categories).fit(changed, fit).transform(changed[fit], fit_rows=np.ones(fit.sum(), bool))["lvol_tod"]
+    early = np.asarray(long[fit].index.normalize() < days[7])
+    # the predictor is lvol_ma_5 minus the baseline; the baselines of days before day 7 must be identical
+    base_a = long.loc[fit, "lvol_ma_5"].to_numpy() - a.to_numpy()
+    base_b = changed.loc[fit, "lvol_ma_5"].to_numpy() - b.to_numpy()
+    np.testing.assert_allclose(base_a[early], base_b[early], equal_nan=True)
+    assert not np.allclose(base_a[~early], base_b[~early], equal_nan=True)         # later days do see the change
+
+
+def test_historical_baseline_warms_up_with_missing_values_then_uses_only_earlier_days(long, cols):
+    fit = np.ones(len(long), bool)
+    h = prep.FoldPrep._historical_tod(long)
+    first_day = np.asarray(long.index.normalize() == long.index.normalize().min())
+    assert np.isnan(h[first_day]).all()                                              # no earlier day
+    assert np.isfinite(h[~first_day]).any()
+
+
+def test_scoring_rows_get_the_frozen_baseline_and_fit_rows_the_historical_one(long, cols):
+    fit = _fit_mask(long)
+    p = prep.FoldPrep(cols, H, "reg", False, long["asset"].cat.categories).fit(long, fit)
+    mixed = p.transform(long, fit_rows=fit)
+    frozen = p.transform(long)
+    np.testing.assert_allclose(mixed.loc[~fit, "lvol_tod"].to_numpy(), frozen.loc[~fit, "lvol_tod"].to_numpy(), equal_nan=True)   # scored rows: frozen
+    assert not np.allclose(mixed.loc[fit, "lvol_tod"].to_numpy(), frozen.loc[fit, "lvol_tod"].to_numpy(), equal_nan=True)         # fit rows: historical
+
+
+def test_the_normalizer_is_fit_on_the_form_the_model_is_trained_on(long, cols):
+    fit = _fit_mask(long)
+    p = prep.FoldPrep(cols, H, "reg", True, long["asset"].cat.categories).fit(long, fit)
+    x = p.transform(long[fit], fit_rows=np.ones(fit.sum(), bool))
+    for a in ASSETS:
+        m = x.loc[(long.loc[fit, "asset"] == a).to_numpy(), "lvol_tod"].mean()
+        assert abs(m) < 0.05                                   # centred on the historical predictor of that asset
