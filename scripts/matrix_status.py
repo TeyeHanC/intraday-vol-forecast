@@ -18,8 +18,8 @@ MATRIX = ROOT / "docs" / "FEATURE_MATRIX.md"
 TAG = re.compile(r"\[(F\d+)\]")
 
 
-def parse_capability_rows(text: str) -> list[dict]:
-    """Rows of the section-A table: ID, capability, owner, status, done_in."""
+def parse_capability_table(text: str) -> list[dict]:
+    """All columns of the section-A table, one dict per F-row, keyed by header name."""
     rows, header = [], None
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -31,17 +31,22 @@ def parse_capability_rows(text: str) -> list[dict]:
             header = cells
             continue
         if header and re.fullmatch(r"F\d+", cells[0]):
-            rec = dict(zip(header, cells))
-            rows.append(
-                {
-                    "id": rec["ID"],
-                    "capability": rec.get("Capability", ""),
-                    "owner": rec.get("Owner", ""),
-                    "status": rec.get("Status", "").split(" ")[0],
-                    "done_in": rec.get("Done in", ""),
-                }
-            )
+            rows.append(dict(zip(header, cells)))
     return rows
+
+
+def parse_capability_rows(text: str) -> list[dict]:
+    """Rows of the section-A table reduced to: id, capability, owner, status, done_in."""
+    return [
+        {
+            "id": rec["ID"],
+            "capability": rec.get("Capability", ""),
+            "owner": rec.get("Owner", ""),
+            "status": rec.get("Status", "").split(" ")[0],
+            "done_in": rec.get("Done in", ""),
+        }
+        for rec in parse_capability_table(text)
+    ]
 
 
 def commits_by_feature(log_lines: list[str]) -> dict[str, list[str]]:

@@ -9,6 +9,7 @@ Status: `OPEN`, `WIP`, `DONE`. Owner is blank until the team splits the work.
 - **B. Predictor-group matrix**: the feature groups of the project description, which data each needs, which models and ablations use them.
 - **C. Experiment grid**: models x training pipelines x horizons, so nothing in the comparison is forgotten.
 
+Chinese version (generated, read-only): [FEATURE_MATRIX.zh.md](FEATURE_MATRIX.zh.md).
 Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.md](QUESTIONS.md) (research questions R*, decisions D*).
 
 ---
@@ -23,7 +24,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F04 | RTH minute grid, explicit missing minutes | 3 | `io.to_rth_grid`, `io.load_asset` | merged -> grid per asset | `test_io` | all | | DONE | 549e36b |
 | F05 | Data profile for the 17 files | 3 | `scripts/profile_data.py` | raw -> `DATA_PROFILE.md` | run on real data | D8, D16, D17 | | DONE | d7eb526 |
 | F06 | One-minute log return, future RV, log RV target | 2 | `targets.build_targets` | grid -> ret_1, rv_H, y_H | `test_targets`, `test_validation` | RQ1-RQ4 | | DONE | 47d52df |
-| F07 | Gap policy (carry last price forward inside a day) | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | price -> price | `test_targets` | D8 | | DONE (team to confirm D8) | d7eb526 |
+| F07 | Gap policy (carry last price forward inside a day) | 3 | `targets.fill_price_within_day`, `config.FILL_GAPS` | price -> price | `test_targets` | D8 | | DONE | d7eb526 |
 | F08 | Top-decile label with train-only threshold | 2 | `targets.top_decile_threshold`, `high_vol_label` | rv -> 0/1 | `test_targets` | RQ5 | | DONE | 47d52df |
 | F09 | Walk-forward folds with gap at least H | 6 | `validation.make_folds`, `final_fold`, `split_masks` | times -> train/val masks | `test_validation` | all | | DONE | 47d52df |
 | F10 | Leave-one-asset-out generator | 6 | `validation.leave_one_asset_out` | assets -> (train set, held out) | `test_validation` | RQ3 | | DONE | 47d52df |
@@ -51,6 +52,7 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | | OPEN |  |
 | F33 | Submission package: README to run everything, clean code | upload | `README.md` | | | upload | | OPEN |  |
 | F34 | Team workflow: contributing guide, PR template, commit template, progress summary from the matrix and `[F##]` tags | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | matrix + git log -> `docs/PROGRESS.md` | `test_matrix_status` | summarizing work | | DONE | commit tagged `[F34]` |
+| F35 | Chinese version of the feature matrix (status columns generated from this file) and Chinese work steps | all | `scripts/sync_zh_matrix.py`, `docs/zh/`, `docs/FEATURE_MATRIX.zh.md`, `CONTRIBUTING.zh.md` | this matrix -> `docs/FEATURE_MATRIX.zh.md` | `test_zh_matrix_sync` | team usability | | DONE | commit tagged `[F35]` |
 
 ---
 

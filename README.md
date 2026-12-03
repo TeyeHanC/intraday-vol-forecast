@@ -8,7 +8,7 @@ volatility from one-minute trade, bid and ask data for 17 US equities.
 
 - [docs/GOALS.md](docs/GOALS.md): goals, milestones and what is done. Update it whenever status changes.
 - [docs/QUESTIONS.md](docs/QUESTIONS.md): the question matrix. Open decisions, research questions mapped to experiments, and unanswered questions for the instructor.
-- [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md): the feature (功能) matrix. Every capability with module, tests and status; predictor groups; the model x pipeline x horizon experiment grid.
+- [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) ([中文版](docs/FEATURE_MATRIX.zh.md)): the feature (功能) matrix. Every capability with module, tests and status; predictor groups; the model x pipeline x horizon experiment grid.
 
 ## Task in one paragraph
 
@@ -21,7 +21,7 @@ Ridge/Lasso, XGBoost, each trained per asset, pooled, and pooled with asset
 identifiers and normalized features. Validation is walk-forward in time with a
 gap of at least `H` minutes, plus a leave-one-asset-out experiment.
 
-**Working as a team:** read [CONTRIBUTING.md](CONTRIBUTING.md). Every task starts from a row (F-id) of the feature matrix; branches, commits and PRs carry that id.
+**Working as a team:** read [CONTRIBUTING.md](CONTRIBUTING.md) ([中文](CONTRIBUTING.zh.md)). Every task starts from a row (F-id) of the feature matrix; branches, commits and PRs carry that id.
 
 ## Layout
 
