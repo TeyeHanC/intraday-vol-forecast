@@ -5,8 +5,9 @@
     pooled_ids   one model on all assets with asset indicators and per-asset normalized predictors
     run_loao     leave-one-asset-out: pooled model trained on 16 assets, tested on the 17th
 
-Everything that is fit uses training rows of the fold only: models, per-asset normalization statistics
-and the top-decile thresholds. Validation rows are used for prediction only.
+Everything that is fit uses training rows of the fold only: models, the time-of-day volume baseline, per-asset
+normalization statistics and the top-decile thresholds (``prep.FoldPrep``). The same preparation is refit on the
+inner-fit days during tuning (the ``prepare`` callback of ``models.fit_*``). Validation rows are used for prediction only.
 """
 
 from __future__ import annotations
@@ -14,11 +15,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import config, dataset, features, models, targets, validation
+from . import config, dataset, models, validation
+from .prep import AssetNormalizer, FoldPrep, normalizer_columns  # noqa: F401  (re-exported)
 
 PIPELINES = ("per_asset", "pooled", "pooled_ids")
-NORMALIZE_GROUPS = ("price_vol", "activity", "quote", "cross")
-NOT_NORMALIZED = ("trade_missing",)
 MIN_TRAIN_ROWS = 2000            # an asset with fewer training rows in a fold is skipped by per_asset
 
 
@@ -26,52 +26,14 @@ MIN_TRAIN_ROWS = 2000            # an asset with fewer training rows in a fold i
 # helpers
 
 def _masks(long: pd.DataFrame, fold, horizon: int, gap: int):
+    if gap < horizon:
+        raise ValueError(f"gap {gap} minutes is shorter than the horizon {horizon}: training targets would overlap validation")
     tr, va = validation.split_masks(long.index, fold, gap)
     ok = dataset.valid_rows(long, horizon).to_numpy()
     return tr & ok, va & ok
 
 
-def normalizer_columns(columns) -> list[str]:
-    groups = features.feature_groups(columns)
-    cols = [c for g in NORMALIZE_GROUPS for c in groups[g]]
-    return [c for c in cols if c not in NOT_NORMALIZED]
-
-
-class AssetNormalizer:
-    """z-score per asset with statistics from the training rows. An asset without training rows
-    (for example COIN before April) falls back to the pooled training statistics."""
-
-    def __init__(self, columns):
-        self.columns = list(columns)
-
-    def fit(self, X: pd.DataFrame, assets: pd.Series):
-        a = assets.astype(str).to_numpy()
-        vals = X[self.columns].astype("float64")
-        self.mean_ = vals.groupby(a).mean()
-        self.std_ = vals.groupby(a).std(ddof=0).replace(0.0, np.nan)
-        self.mean_all_ = vals.mean()
-        self.std_all_ = vals.std(ddof=0).replace(0.0, np.nan)
-        return self
-
-    def transform(self, X: pd.DataFrame, assets: pd.Series) -> pd.DataFrame:
-        a = assets.astype(str)
-        mu = self.mean_.reindex(a).to_numpy()
-        sd = self.std_.reindex(a).to_numpy()
-        mu = np.where(np.isnan(mu), self.mean_all_.to_numpy(), mu)
-        sd = np.where(np.isnan(sd), self.std_all_.fillna(1.0).to_numpy(), sd)
-        out = X.copy()
-        out[self.columns] = ((X[self.columns].to_numpy(dtype="float64") - mu) / sd).astype("float32")
-        return out
-
-
-def _add_ids(X: pd.DataFrame, assets: pd.Series, categories) -> pd.DataFrame:
-    ids = pd.get_dummies(pd.Categorical(assets.astype(str), categories=list(categories)), dtype="float32")
-    ids.columns = [f"id_{c}" for c in ids.columns]
-    ids.index = X.index
-    return pd.concat([X, ids], axis=1)
-
-
-def _prediction_frame(long: pd.DataFrame, va: np.ndarray, horizon: int, pred: np.ndarray, task: str) -> pd.DataFrame:
+def _prediction_frame(long: pd.DataFrame, va: np.ndarray, horizon: int, pred: np.ndarray) -> pd.DataFrame:
     v = long.loc[va]
     out = pd.DataFrame(
         {"asset": v["asset"].astype(str).to_numpy(), "pred": pred, "base": v[f"lrv_{horizon}"].to_numpy(), "mso": v["mso"].to_numpy()},
@@ -88,14 +50,20 @@ def _fit(task: str, kind: str, X, y, times, **kw):
     return models.fit_classifier(kind, X, y, times, **kw)
 
 
-def _labels(long: pd.DataFrame, tr: np.ndarray, horizon: int) -> pd.Series:
-    """Top-decile label with a threshold per asset from the training rows only (decision D1)."""
-    rv = long[f"rv_{horizon}"]
-    thr = rv[tr].groupby(long["asset"][tr].astype(str)).quantile(config.HIGH_VOL_QUANTILE)
-    t = long["asset"].astype(str).map(thr)
-    lab = (rv >= t).astype(float)
-    lab[rv.isna() | t.isna()] = np.nan
-    return lab
+def _fit_predict(Ftr: pd.DataFrame, Fva: pd.DataFrame, cols, horizon, task, kind, normalize, categories, **fit_kw):
+    """Prepare on all rows of ``Ftr``, tune with preparation refit on the inner-fit days, fit, predict ``Fva``."""
+    def make(mask):
+        return FoldPrep(cols, horizon, task, normalize, categories).fit(Ftr, mask)
+
+    prep = make(np.ones(len(Ftr), dtype=bool))
+    X, y = prep.transform(Ftr), prep.target(Ftr).to_numpy()
+
+    def prepare(fit_mask):
+        p = make(fit_mask)
+        return p.transform(Ftr), p.target(Ftr).to_numpy()
+
+    fit = _fit(task, kind, X, y, Ftr.index, prepare=prepare, **fit_kw)
+    return fit.predict(prep.transform(Fva)), fit
 
 
 # ---------------------------------------------------------------------------
@@ -123,55 +91,37 @@ def run_fold(
     tr, va = _masks(long, fold, horizon, gap)
     if not va.any():
         return pd.DataFrame(), []
-    target = long[f"y_{horizon}"] if task == "reg" else _labels(long, tr, horizon)
-    infos: list[dict] = []
+    categories = long["asset"].cat.categories
+    Ftr, Fva = long[tr], long[va]
+    label_prep = FoldPrep(cols, horizon, task, False, categories).fit(Ftr, np.ones(len(Ftr), dtype=bool))
+    val_target = label_prep.target(Fva).to_numpy()
 
-    if kind == "baseline":
-        pred = models.HistoricalVol(horizon).predict(long.loc[va])
-        out = _prediction_frame(long, va, horizon, pred, task)
+    def finish(pred, infos):
+        out = _prediction_frame(long, va, horizon, pred)
         if task == "clf":
-            out["y"] = target[va].to_numpy()
-            out = out[out["y"].notna()]
-        return out, [{"kind": "baseline"}]
-
-    assets = long["asset"].astype(str)
-    X = long[cols]
-    times = long.index
-
-    def finish(pred):
-        out = _prediction_frame(long, va, horizon, pred, task)
-        if task == "clf":
-            out["y"] = target[va].to_numpy()
-            out = out[out["y"].notna()]          # an asset with no training rows has no threshold
+            out["y"] = val_target
+            out = out[out["y"].notna()]              # an asset with no training rows has no threshold
         return out, infos
 
-    if pipeline == "pooled":
-        fit = _fit(task, kind, X[tr], target[tr].to_numpy(), times[tr], **fit_kw)
-        infos.append({"asset": "ALL", **fit.info, "importance": fit.importance().to_dict()})
-        return finish(fit.predict(X[va]))
+    if kind == "baseline":
+        return finish(models.HistoricalVol(horizon).predict(Fva), [{"kind": "baseline"}])
 
-    if pipeline == "pooled_ids":
-        norm = AssetNormalizer(normalizer_columns(cols)).fit(X[tr], assets[tr])
-        Xn = _add_ids(norm.transform(X[tr | va], assets[tr | va]), assets[tr | va], long["asset"].cat.categories)
-        tr_in, va_in = tr[tr | va], va[tr | va]
-        fit = _fit(task, kind, Xn[tr_in], target[tr].to_numpy(), times[tr], **fit_kw)
-        infos.append({"asset": "ALL", **fit.info, "importance": fit.importance().to_dict()})
-        pred = fit.predict(Xn[va_in])
-        return finish(pred)
+    if pipeline in ("pooled", "pooled_ids"):
+        pred, fit = _fit_predict(Ftr, Fva, cols, horizon, task, kind, pipeline == "pooled_ids", categories, **fit_kw)
+        return finish(pred, [{"asset": "ALL", **fit.info, "importance": fit.importance().to_dict()}])
 
     if pipeline == "per_asset":
-        pred = np.full(int(va.sum()), np.nan)
-        va_assets = assets[va].to_numpy()
-        for a in long["asset"].cat.categories:
-            a_tr = tr & (assets.to_numpy() == a)
-            a_va_local = va_assets == a
-            if a_tr.sum() < MIN_TRAIN_ROWS or not a_va_local.any():
+        pred = np.full(len(Fva), np.nan)
+        infos: list[dict] = []
+        a_tr, a_va = Ftr["asset"].astype(str).to_numpy(), Fva["asset"].astype(str).to_numpy()
+        for a in categories:
+            m_tr, m_va = a_tr == a, a_va == a
+            if m_tr.sum() < MIN_TRAIN_ROWS or not m_va.any():
                 continue
-            fit = _fit(task, kind, X[a_tr], target[a_tr].to_numpy(), times[a_tr], **fit_kw)
+            p, fit = _fit_predict(Ftr[m_tr], Fva[m_va], cols, horizon, task, kind, False, categories, **fit_kw)
+            pred[m_va] = p
             infos.append({"asset": a, **fit.info})
-            a_va = va & (assets.to_numpy() == a)
-            pred[a_va_local] = fit.predict(X[a_va])
-        out, _ = finish(pred)
+        out, infos = finish(pred, infos)
         return out.dropna(subset=["pred"]), infos
 
     raise ValueError(f"unknown pipeline {pipeline!r}")
@@ -189,7 +139,8 @@ def run_loao(
     **fit_kw,
 ) -> tuple[pd.DataFrame, dict]:
     """Leave-one-asset-out: a pooled model fit on all assets but ``held_out`` (cross-asset predictors
-    recomputed without it, so it influences nobody's features) predicts ``held_out``'s validation rows."""
+    recomputed without it, so it influences nobody's features) predicts ``held_out``'s validation rows.
+    The held-out asset has no fit rows, so its time-of-day baseline is missing (imputed by the model)."""
     full = dataset.attach_cross(own, exclude={held_out})
     long = dataset.stack(full)
     cols = dataset.ablation_columns(long, feature_set)
@@ -198,6 +149,5 @@ def run_loao(
     tr_fit, va_h = tr & ~is_h, va & is_h
     if not va_h.any() or tr_fit.sum() < MIN_TRAIN_ROWS:
         return pd.DataFrame(), {}
-    fit = _fit("reg", kind, long.loc[tr_fit, cols], long.loc[tr_fit, f"y_{horizon}"].to_numpy(), long.index[tr_fit], **fit_kw)
-    pred = fit.predict(long.loc[va_h, cols])
-    return _prediction_frame(long, va_h, horizon, pred, "reg"), {"asset": held_out, **fit.info}
+    pred, fit = _fit_predict(long[tr_fit], long[va_h], cols, horizon, "reg", kind, False, long["asset"].cat.categories, **fit_kw)
+    return _prediction_frame(long, va_h, horizon, pred), {"asset": held_out, **fit.info}

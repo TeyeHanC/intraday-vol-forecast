@@ -35,7 +35,6 @@ ACT_SUM_WINDOWS = (5, 15, 30, 60)
 ACT_MA_WINDOWS = (5, 30)
 QUOTE_WINDOWS = (5, 15, 30)
 TOD_BUCKET = 5          # minutes per time-of-day bucket for the volume baseline
-TOD_MIN_DAYS = 5        # prior days needed before the time-of-day baseline is defined
 
 
 # ---------------------------------------------------------------------------
@@ -153,26 +152,6 @@ def price_vol(grid: pd.DataFrame, eps: float = config.EPS) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # P2: trading activity, plus the gap flags (P7)
 
-def _tod_baseline(y: np.ndarray) -> np.ndarray:
-    """Mean of ``y`` in the same time-of-day bucket over PRIOR days only (causal), NaN until
-    TOD_MIN_DAYS prior days exist."""
-    d, n = y.shape
-    nb = int(np.ceil(n / TOD_BUCKET))
-    daily = np.full((d, nb), np.nan)
-    for b in range(nb):
-        seg = y[:, b * TOD_BUCKET : (b + 1) * TOD_BUCKET]
-        with np.errstate(all="ignore"):
-            daily[:, b] = np.nanmean(seg, axis=1)
-    v = np.where(np.isnan(daily), 0.0, daily)
-    c = (~np.isnan(daily)).astype(float)
-    cs, cc = np.cumsum(v, axis=0), np.cumsum(c, axis=0)
-    prior_s = np.vstack([np.zeros((1, nb)), cs[:-1]])
-    prior_c = np.vstack([np.zeros((1, nb)), cc[:-1]])
-    with np.errstate(invalid="ignore", divide="ignore"):
-        base = np.where(prior_c >= TOD_MIN_DAYS, prior_s / prior_c, np.nan)
-    return np.repeat(base, TOD_BUCKET, axis=1)[:, :n]
-
-
 def activity(grid: pd.DataFrame) -> pd.DataFrame:
     vol = _to_2d(grid["t_volume"].fillna(0.0))
     val = _to_2d(grid["t_value"].fillna(0.0))
@@ -189,7 +168,6 @@ def activity(grid: pd.DataFrame) -> pd.DataFrame:
     ma = {w: _roll_mean(vol, w) for w in (5, 15, 30, 60)}
     cols["vol_accel_5_30"] = np.log((ma[5] + 1.0) / (ma[30] + 1.0))
     cols["vol_accel_15_60"] = np.log((ma[15] + 1.0) / (ma[60] + 1.0))
-    cols["lvol_tod"] = np.log1p(ma[5]) - _tod_baseline(np.log1p(ma[5]))   # volume vs the asset's usual at this time
     cols["trade_missing"] = (~present).astype(float)
     cols["mins_since_trade"] = _since_last(present)
     return _frame(cols, grid.index)

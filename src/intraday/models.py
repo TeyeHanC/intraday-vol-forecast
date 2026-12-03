@@ -126,9 +126,15 @@ def fit_regressor(
     max_tune_rows: int = 150_000,
     seed: int = 0,
     n_jobs: int = 8,
+    prepare=None,
 ) -> Fitted:
     """Fit ``kind`` in {'ridge','lasso','xgb'} on training rows. ``times`` are the row timestamps
-    (needed for the inner time split). ``params`` overrides the tuned choice (alpha, or XGBoost settings)."""
+    (needed for the inner time split). ``params`` overrides the tuned choice (alpha, or XGBoost settings).
+
+    ``prepare(fit_mask) -> (X, y)`` re-does the data-dependent preprocessing (normalization, time-of-day baseline,
+    labels) from the rows where ``fit_mask`` is true. When given, tuning uses it with the inner-fit days only, so the
+    inner validation days never influence the preprocessing of the candidates they score. The final refit uses the
+    ``X`` and ``y`` passed in, which were prepared on all training rows."""
     cols = list(X.columns)
     y = np.asarray(y, dtype="float64")
     rng = np.random.default_rng(seed)
@@ -140,11 +146,13 @@ def fit_regressor(
             best = params["alpha"]
         elif tune:
             tr, va = inner_split(times)
-            itr = _subsample(tr, max_tune_rows, rng)
-            Xv, yv = X[va], y[va]
+            Xi, yi = prepare(tr) if prepare is not None else (X, y)
+            ok = np.isfinite(yi)
+            itr = _subsample(tr & ok, max_tune_rows, rng)
+            Xv, yv = Xi[va & ok], yi[va & ok]
             scores = {}
             for a in grid:
-                m = _linear(kind, a).fit(X.iloc[itr], y[itr])
+                m = _linear(kind, a).fit(Xi.iloc[itr], yi[itr])
                 scores[a] = _rmse(yv, m.predict(Xv))
             best = min(scores, key=scores.get)
             info["tuning_rmse"] = scores
@@ -162,14 +170,16 @@ def fit_regressor(
             fixed.update({k: v for k, v in params.items() if k not in ("n_estimators",)})
         if tune and not (params and "max_depth" in params):
             tr, va = inner_split(times)
-            itr = _subsample(tr, max_tune_rows, rng)
-            ev = _subsample(va, max_tune_rows, rng)
+            Xi, yi = prepare(tr) if prepare is not None else (X, y)
+            ok = np.isfinite(yi)
+            itr = _subsample(tr & ok, max_tune_rows, rng)
+            ev = _subsample(va & ok, max_tune_rows, rng)
             best, best_score, best_trees, trials = None, np.inf, None, []
             for cfg in XGB_GRID:
                 m = xgb.XGBRegressor(
                     **{**fixed, **cfg}, n_estimators=XGB_MAX_TREES, early_stopping_rounds=XGB_EARLY_STOP, eval_metric="rmse"
                 )
-                m.fit(X.iloc[itr], y[itr], eval_set=[(X.iloc[ev], y[ev])], verbose=False)
+                m.fit(Xi.iloc[itr], yi[itr], eval_set=[(Xi.iloc[ev], yi[ev])], verbose=False)
                 score = float(m.best_score)
                 trials.append({**cfg, "rmse": score, "trees": int(m.best_iteration) + 1})
                 if score < best_score:
@@ -202,8 +212,10 @@ def fit_classifier(
     max_tune_rows: int = 150_000,
     seed: int = 0,
     n_jobs: int = 8,
+    prepare=None,
 ) -> Fitted:
-    """Fit ``kind`` in {'logit','xgb'} for a 0/1 label; ``predict`` returns P(label = 1)."""
+    """Fit ``kind`` in {'logit','xgb'} for a 0/1 label; ``predict`` returns P(label = 1). ``prepare`` as in
+    ``fit_regressor`` (labels and normalization re-derived from the inner-fit days)."""
     cols = list(X.columns)
     y = np.asarray(y, dtype="float64")
     rng = np.random.default_rng(seed)
@@ -216,11 +228,13 @@ def fit_classifier(
         best = 0.1
         if tune:
             tr, va = inner_split(times)
-            itr = _subsample(tr, max_tune_rows, rng)
+            Xi, yi = prepare(tr) if prepare is not None else (X, y)
+            ok = np.isfinite(yi)
+            itr = _subsample(tr & ok, max_tune_rows, rng)
             scores = {}
             for c in LOGIT_CS:
-                m = logit(c).fit(X.iloc[itr], y[itr])
-                scores[c] = float(average_precision_score(y[va], m.predict_proba(X[va])[:, 1]))
+                m = logit(c).fit(Xi.iloc[itr], yi[itr])
+                scores[c] = float(average_precision_score(yi[va & ok], m.predict_proba(Xi[va & ok])[:, 1]))
             best = max(scores, key=scores.get)
             info["tuning_prauc"] = scores
         model = logit(best).fit(X, y)
@@ -232,10 +246,12 @@ def fit_classifier(
         n_trees = 200
         if tune:
             tr, va = inner_split(times)
-            itr = _subsample(tr, max_tune_rows, rng)
-            ev = _subsample(va, max_tune_rows, rng)
+            Xi, yi = prepare(tr) if prepare is not None else (X, y)
+            ok = np.isfinite(yi)
+            itr = _subsample(tr & ok, max_tune_rows, rng)
+            ev = _subsample(va & ok, max_tune_rows, rng)
             m = xgb.XGBClassifier(**fixed, n_estimators=XGB_MAX_TREES, early_stopping_rounds=XGB_EARLY_STOP, eval_metric="logloss")
-            m.fit(X.iloc[itr], y[itr], eval_set=[(X.iloc[ev], y[ev])], verbose=False)
+            m.fit(Xi.iloc[itr], yi[itr], eval_set=[(Xi.iloc[ev], yi[ev])], verbose=False)
             n_trees = max(20, int((int(m.best_iteration) + 1) * 1.15))
         model = xgb.XGBClassifier(**fixed, n_estimators=n_trees)
         model.fit(X, y, verbose=False)

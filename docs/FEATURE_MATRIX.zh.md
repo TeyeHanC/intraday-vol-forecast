@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 42 项，已完成 22 项，进行中 20 项，未开始 0 项。
+进度：共 42 项，已完成 25 项，进行中 17 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -34,7 +34,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F09 | 滚动时间折叠，训练与验证之间至少间隔 H 分钟 | 6 | `validation.make_folds`, `final_fold`, `split_masks` | `test_validation` | all |  | 已完成 | 47d52df |
 | F10 | 留一资产（leave-one-asset-out）的生成器 | 6 | `validation.leave_one_asset_out` | `test_validation` | RQ3 |  | 已完成 | 47d52df |
 | F11 | 价格与波动率特征 | 4.1 | `features.price_vol` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F11]` |
-| F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 进行中 | commit tagged `[F12]` |
+| F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F12]` |
 | F13 | 报价与流动性特征 | 4.3 | `features.quote` |  | RQ2 | Claude | 已完成（待复核） | commit tagged `[F13]` |
 | F14 | 日历与时段特征 | 4.4 | `features.calendar` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F14]` |
 | F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 | Claude | 已完成（待复核） | commit tagged `[F15]` |
@@ -46,7 +46,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 进行中 | commit tagged `[F21]` |
 | F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F22]` |
 | F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
-| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 进行中 | commit tagged `[F24]` |
+| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
 | F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.loao` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F25]` |
 | F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` |  | RQ1-RQ4 | Claude | 进行中 | commit tagged `[F26]` |
 | F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` |  | RQ5 | Claude | 进行中 | commit tagged `[F27]` |
@@ -60,7 +60,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F35 | 中文版功能矩阵（状态列由英文版自动生成）和中文工作步骤 | all | `scripts/sync_zh_matrix.py`, `docs/zh/`, `docs/FEATURE_MATRIX.zh.md`, `CONTRIBUTING.zh.md` | `test_zh_matrix_sync` | team usability |  | 已完成 | commit tagged `[F35]` |
 | F36 | 开发阶段与最终阶段分离（验证工作不加载 7 月数据）；缓存和运行结果带数据与代码版本 | 6 | `config.DEVELOPMENT_END`, `io.load_asset(end_before=)`, `dataset.load_own(stage=)`, `runs` version | `test_stage_and_version` | R3, R12 | Claude | 已完成（待复核） | commit tagged `[F36]` |
 | F37 | 原始数据修正：带秒偏移的报价 K 线归入所在分钟；文件最后一根 K 线之后的分钟不算交易时段 | 3 | `io.read_blocks`, `io.to_rth_grid`, `targets.build_targets` | `test_io`, `test_targets` | R6, R7 | Claude | 已完成（待复核） | commit tagged `[F37]` |
-| F38 | 按折叠拟合的预处理：时段成交量基线、按资产标准化、分类阈值，只用拟合行，内层调参时也一样 | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | `test_prep`, `test_pipelines` | R1, R2 | Claude | 进行中 |  |
+| F38 | 按折叠拟合的预处理：时段成交量基线、按资产标准化、分类阈值，只用拟合行，内层调参时也一样 | 5, 6 | `prep.FoldPrep`, `models.fit_*(prepare=)`, `pipelines` | `test_prep`, `test_pipelines` | R1, R2 | Claude | 已完成（待复核） | commit tagged `[F38]` |
 | F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 进行中 |  |
 | F40 | 公平的汇总表：只用完整的比较组、市场状态分界只用合格训练行、分类切分、指标边界情况 | 7 | `make_tables.py`, `evaluation.py` | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | 进行中 |  |
 | F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 进行中 |  |

@@ -101,18 +101,6 @@ def test_activity_values_and_flags():
     assert f["lvol_1"].iloc[200] == 0.0                     # no trade -> zero volume -> log1p(0)
 
 
-def test_time_of_day_baseline_uses_prior_days_only():
-    rng = np.random.default_rng(1)
-    y = rng.normal(size=(9, N))
-    base = features._tod_baseline(y)
-    assert np.isnan(base[:5]).all()                          # needs 5 prior days
-    changed = y.copy()
-    changed[6:] += 10.0                                      # change day 6 onwards
-    base2 = features._tod_baseline(changed)
-    assert np.allclose(base[:7], base2[:7], equal_nan=True)  # days up to 6 only saw days before them
-    assert not np.allclose(base[7:], base2[7:], equal_nan=True)
-
-
 def test_quote_values():
     g = make_grid(3)
     f = features.quote(g)
