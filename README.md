@@ -69,7 +69,7 @@ Step by step (each is resumable or fast):
 | data set | `python scripts/build_dataset.py` | `data/processed/`, `docs/DATASET_PROFILE.md` |
 | validation runs | `python scripts/run_experiments.py` | `reports/results/` (one file per run) |
 | sensitivity sweeps | `python scripts/run_sweeps.py` | `reports/results/sweeps_*.csv` |
-| tables and figures | `python scripts/make_tables.py` | `reports/results/tables/`, `summary.md`, `reports/figures/` |
+| tables and figures | `python scripts/make_tables.py` | `reports/results/tables/`, `summary.md`, `chart/` (all figures) |
 | final July test, once | `python scripts/run_final.py --confirm-frozen` | `reports/results/final/` |
 
 The final test needs `reports/final_choice.json`: per horizon a `model`, a `pipeline`, optionally a `feature_set` (`ALL`, `T`, `TQ`, `W_short`, `W_long`; the window variant is part of the feature set) and an optional `clf` entry (`model`, `pipeline`; it uses the same feature set). Unknown fields are errors. The file is validated before anything is reserved, `--confirm-frozen` is required, and every attempt creates its own file under `reports/results/final/attempts/` before July is read and writes its outputs to its own folder. An ordinary run is refused whenever any attempt exists (finished or interrupted); a repeat needs `--allow-rerun`, and earlier attempts are never renamed or overwritten.

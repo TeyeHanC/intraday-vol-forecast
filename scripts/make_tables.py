@@ -4,7 +4,7 @@
 
 Reads runs written by scripts/run_experiments.py (and the sweep CSVs of scripts/run_sweeps.py when present),
 writes CSV tables to reports/results/tables/, a markdown digest to reports/results/summary.md and figures to
-reports/figures/. Runs are compared on COMMON rows: for each horizon and fold only the (time, asset) rows that every
+chart/. Runs are compared on COMMON rows: for each horizon and fold only the (time, asset) rows that every
 compared run predicted, so pipelines that skip an asset in a fold do not look better or worse by scoring other rows.
 
 Colors: categorical slots 1-3 of the reference palette (validated, docs in the dataviz skill): blue = Ridge,
@@ -34,7 +34,7 @@ from intraday import config, dataset, evaluation as ev, runs, validation, versio
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = runs.RESULTS_DIR / "tables"
-FIGS = ROOT / "reports" / "figures"
+FIGS = ROOT / "chart"
 FOLDS = {f.name: f for f in validation.make_folds(config.DATA_YEAR)}
 HORIZONS = config.HORIZONS
 
@@ -551,12 +551,19 @@ def fig_sweeps():
         fig.tight_layout()
         save(fig, "fig8_regularization.png")
     if xg.exists():
+        import run_sweeps as rs                      # the base configuration the one-at-a-time sweep varies around
         d = pd.read_csv(xg)
         params = list(d["param"].unique())
+        last = d.n_trees.max()
+        base_row = d[d.is_base & (d.n_trees == last)].iloc[0]
         fig, axes = plt.subplots(2, 4, figsize=(11.5, 5.2), sharey=True)
         for ax, p in zip(axes.ravel(), params):
-            x = d[(d.param == p) & (d.n_trees == d.n_trees.max())].sort_values("value")
+            x = d[(d.param == p) & (d.n_trees == last)][["value", "val_rmse", "is_base"]]
+            x = x[~x.is_base]                        # the base setting is stored once; add it to every panel as its own point
+            x = pd.concat([x, pd.DataFrame({"value": [rs.XGB_BASE[p]], "val_rmse": [base_row.val_rmse], "is_base": [True]})]).sort_values("value")
             ax.plot(range(len(x)), x["val_rmse"], color=COLOR["xgb"], marker="o", markersize=5)
+            ib = [i for i, b in enumerate(x["is_base"]) if b]
+            ax.plot(ib, x["val_rmse"].iloc[ib], linestyle="none", marker="o", markersize=9, markerfacecolor="none", markeredgecolor=INK, markeredgewidth=1.4)
             ax.set_xticks(range(len(x)), [f"{v:g}" for v in x["value"]])
             ax.set_title(p, loc="left", fontsize=9)
         ax = axes.ravel()[len(params)]
@@ -567,12 +574,10 @@ def fig_sweeps():
             ax.set_visible(False)
         axes[0, 0].set_ylabel("validation RMSE")
         axes[1, 0].set_ylabel("validation RMSE")
-        fig.suptitle("XGBoost, one setting changed at a time (pooled + ids, H = 15, June, 400 trees)", x=0.01, ha="left", fontsize=10)
+        fig.suptitle("XGBoost, one setting changed at a time (pooled + ids, H = 15, June, 400 trees; circled = base setting)", x=0.01, ha="left", fontsize=10)
         fig.tight_layout()
         save(fig, "fig9_xgboost_sweeps.png")
 
-
-# ---------------------------------------------------------------------------
 
 def reset_outputs() -> None:
     """Remove every generated table, figure and the summary of an earlier generation, and the version stamp. The stamp is written

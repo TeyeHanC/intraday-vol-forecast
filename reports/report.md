@@ -102,7 +102,7 @@ The top-decile label is 1 when RV is at or above the 90th percentile of that ass
 ## 7. Validation results
 
 All numbers below are from the 222 validation runs of `scripts/run_experiments.py` (four walk-forward folds, January to June 2021, horizons 5, 15 and 30 minutes), made with the final code
-(`reports/results/summary.md` and the tables in `reports/results/tables/` hold every number; the figures are in `reports/figures/`). Models are always compared on the same rows. "R2" is the
+(`reports/results/summary.md` and the tables in `reports/results/tables/` hold every number; the figures are in `chart/`). Models are always compared on the same rows. "R2" is the
 out-of-sample R2 relative to the historical-volatility baseline (0 = no better than the baseline). There is no uncertainty quantification (no bootstrap or fold-level interval), so small differences
 should not be read as rankings.
 
@@ -159,7 +159,17 @@ The Lasso coefficients of the pooled models with ids (`lasso_features.csv`) show
 
 ### 7.8 Sensitivity sweeps
 
-SWEEPS_PLACEHOLDER
+These sweeps are descriptive: pooled models with ids, H = 15, trained on January to May and scored on June (one fold), one setting changed at a time around a fixed base configuration (XGBoost: depth 6, minimum child weight 100,
+learning rate 0.1, row and column subsampling 0.8, L2 penalty 1, L1 penalty 0, 400 trees; it is not the tuned setting of Section 4). Nothing was selected from them. Validation RMSE of log volatility; `chart/fig8_regularization.png`, `chart/fig9_xgboost_sweeps.png`,
+`reports/results/sweeps_linear.csv`, `sweeps_xgb.csv`.
+
+*Ridge and Lasso (RQ7: the effect of the regularization parameter).* Ridge is almost insensitive: RMSE 0.6347 for alpha from 0.01 to 1, 0.6359 at 1e3 and 0.6421 at 1e5. Lasso is equally flat while it keeps almost every predictor (0.6352 for alpha up to 3e-5 with 114 or 115 of the 115 predictors; 0.6356 at 1e-4 with 106),
+then worsens as it prunes: 0.6377 with 72 predictors (alpha 1e-3), 0.6447 with 43 (1e-2), 0.658 with 33, 0.729 with 18 and 0.849 with 2 (alpha 0.3). So light shrinkage costs nothing, and a model with 43 predictors is within 0.01 of the best RMSE; the best Ridge and the best Lasso are both 0.635.
+
+*XGBoost (RQ7: trees, learning rate, depth, minimum child weight, subsampling, L1 and L2).* The base setting scores 0.6508. What helps is making the model simpler: learning rate 0.03 gives 0.6361 (0.3 gives 0.6946); depth 3 gives 0.6347 (depth 9 gives 0.6589); minimum child weight 500 gives 0.6417
+(1 gives 0.6595); and the number of trees, where the base setting is best at about 50 trees (0.6393) and drifts up to 0.6508 at 400 (the later trees overfit at this learning rate). What barely matters is subsampling (rows 0.5 or 1.0: 0.6519 and 0.6523; columns 0.5 or 1.0: 0.6456 and 0.6505)
+and the L1 and L2 leaf penalties (all within 0.006 of the base; L2 of 100 gives 0.6448, L1 of 10 gives 0.6486). The best single change, depth 3, brings XGBoost to 0.6347, the same as the best Ridge, which agrees with the main comparison (7.1): with these predictors boosted trees can match but not clearly beat a regularized linear model.
+Terms: the learning rate shrinks the contribution of each new tree; the minimum child weight is the smallest sum of second-derivative weights allowed in a leaf (for squared error, a minimum number of rows), so larger values forbid leaves that fit a few rows; the L1 and L2 penalties shrink the leaf values.
 
 ## 8. Final evaluation (July)
 
