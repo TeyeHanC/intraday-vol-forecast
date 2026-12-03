@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 35 项，已完成 12 项，进行中 4 项，未开始 19 项。
+进度：共 35 项，已完成 16 项，进行中 0 项，未开始 19 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -33,10 +33,10 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F08 | 前 10% 高波动标签（阈值只用训练集计算） | 2 | `targets.top_decile_threshold`, `high_vol_label` | `test_targets` | RQ5 |  | 已完成 | 47d52df |
 | F09 | 滚动时间折叠，训练与验证之间至少间隔 H 分钟 | 6 | `validation.make_folds`, `final_fold`, `split_masks` | `test_validation` | all |  | 已完成 | 47d52df |
 | F10 | 留一资产（leave-one-asset-out）的生成器 | 6 | `validation.leave_one_asset_out` | `test_validation` | RQ3 |  | 已完成 | 47d52df |
-| F11 | 价格与波动率特征 | 4.1 | `features.price_vol` |  | RQ1, RQ2 | Claude | 进行中 |  |
-| F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 进行中 |  |
-| F13 | 报价与流动性特征 | 4.3 | `features.quote` |  | RQ2 | Claude | 进行中 |  |
-| F14 | 日历与时段特征 | 4.4 | `features.calendar` |  | RQ4 | Claude | 进行中 |  |
+| F11 | 价格与波动率特征 | 4.1 | `features.price_vol` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F11]` |
+| F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F12]` |
+| F13 | 报价与流动性特征 | 4.3 | `features.quote` |  | RQ2 | Claude | 已完成（待复核） | commit tagged `[F13]` |
+| F14 | 日历与时段特征 | 4.4 | `features.calendar` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F14]` |
 | F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 |  | 未开始 |  |
 | F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all |  | 未开始 |  |
 | F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `tests/test_features_leakage.py` | itself | all |  | 未开始 |  |

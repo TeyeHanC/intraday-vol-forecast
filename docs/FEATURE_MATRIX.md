@@ -28,10 +28,10 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F08 | Top-decile label with train-only threshold | 2 | `targets.top_decile_threshold`, `high_vol_label` | rv -> 0/1 | `test_targets` | RQ5 | | DONE | 47d52df |
 | F09 | Walk-forward folds with gap at least H | 6 | `validation.make_folds`, `final_fold`, `split_masks` | times -> train/val masks | `test_validation` | all | | DONE | 47d52df |
 | F10 | Leave-one-asset-out generator | 6 | `validation.leave_one_asset_out` | assets -> (train set, held out) | `test_validation` | RQ3 | | DONE | 47d52df |
-| F11 | Price and volatility predictors | 4.1 | `features.price_vol` | grid -> columns | | RQ1, RQ2 | Claude | WIP |  |
-| F12 | Trading-activity predictors | 4.2 | `features.activity` | grid -> columns | | RQ1, RQ2 | Claude | WIP |  |
-| F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | Claude | WIP |  |
-| F14 | Calendar and time-of-day predictors | 4.4 | `features.calendar` | index -> columns | | RQ4 | Claude | WIP |  |
+| F11 | Price and volatility predictors | 4.1 | `features.price_vol` | grid -> columns | | RQ1, RQ2 | Claude | DONE (needs review) | commit tagged `[F11]` |
+| F12 | Trading-activity predictors | 4.2 | `features.activity` | grid -> columns | | RQ1, RQ2 | Claude | DONE (needs review) | commit tagged `[F12]` |
+| F13 | Quote and liquidity predictors | 4.3 | `features.quote` | grid -> columns | | RQ2 | Claude | DONE (needs review) | commit tagged `[F13]` |
+| F14 | Calendar and time-of-day predictors | 4.4 | `features.calendar` | index -> columns | | RQ4 | Claude | DONE (needs review) | commit tagged `[F14]` |
 | F15 | Cross-asset predictors (mean of the other 16) | 4.4 | `features.cross_asset` | all grids -> columns | | RQ1, RQ3 | | OPEN |  |
 | F16 | Assemble and cache the feature matrix per asset and horizon | 3, 4 | `features.build_all`, `data/processed/` | grids -> parquet | feature leakage test | all | | OPEN |  |
 | F17 | Leakage test for every feature (value at t unchanged if data after t is edited) | 3 | `tests/test_features_leakage.py` | | itself | all | | OPEN |  |
