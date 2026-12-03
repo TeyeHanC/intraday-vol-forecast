@@ -110,3 +110,73 @@ def test_per_asset_lasso_records_which_features_it_kept(long):
     assert len(infos) == 3
     for i in infos:
         assert isinstance(i["selected_features"], list) and len(i["selected_features"]) == i["n_nonzero"]
+
+
+# ---- integration tests at the real forecaster boundary (review: mutants that only the unit tests missed) ------------------------------
+
+def _spy_on_the_fitter(monkeypatch):
+    """Capture the matrices that run_fold actually hands to models.fit_regressor, then fit for real."""
+    captured = {}
+    real = pipelines.models.fit_regressor
+
+    def spy(kind, X, y, times, **kw):
+        captured.update(X=X.copy(), y=np.array(y), times=times, prepare=kw.get("prepare"))
+        return real(kind, X, y, times, **kw)
+
+    monkeypatch.setattr(pipelines.models, "fit_regressor", spy)
+    return captured
+
+
+def _expected_training_matrix(long, pipeline="pooled"):
+    from intraday import prep
+    cols = dataset.ablation_columns(long, "ALL")
+    tr, _ = pipelines._masks(long, FOLD, 15, config.GAP_MINUTES)
+    Ftr = long[tr]
+    every = np.ones(len(Ftr), dtype=bool)
+    p = prep.FoldPrep(cols, 15, "reg", pipeline == "pooled_ids", long["asset"].cat.categories).fit(Ftr, every)
+    return Ftr, p, p.transform(Ftr, fit_rows=every), p.transform(Ftr)
+
+
+@pytest.mark.parametrize("pipeline", ["pooled", "pooled_ids"])
+def test_the_training_matrix_handed_to_the_fitter_uses_the_historical_baseline(long, monkeypatch, pipeline):
+    """The outer call used to be able to pass the frozen baseline for training rows without any test noticing."""
+    captured = _spy_on_the_fitter(monkeypatch)
+    pipelines.run_fold(long, FOLD, 15, "ridge", pipeline, **FAST)
+    Ftr, p, historical, frozen = _expected_training_matrix(long, pipeline)
+    pd.testing.assert_frame_equal(captured["X"], historical)
+    assert not np.allclose(captured["X"]["lvol_tod"].to_numpy(dtype=float), frozen["lvol_tod"].to_numpy(dtype=float), equal_nan=True)
+
+
+def test_later_fit_days_cannot_change_an_earlier_training_row_in_the_matrix_the_fitter_receives(long, monkeypatch):
+    captured = _spy_on_the_fitter(monkeypatch)
+    pipelines.run_fold(long, FOLD, 15, "ridge", "pooled", **FAST)
+    before = captured["X"]
+    days = np.sort(long.index.normalize().unique())
+    changed = long.copy()
+    later = np.asarray(long.index.normalize() >= days[7]) & np.asarray(long.index < FOLD.val_start)
+    changed.loc[later, "lvol_ma_5"] = changed.loc[later, "lvol_ma_5"] + 40.0
+    pipelines.run_fold(changed, FOLD, 15, "ridge", "pooled", **FAST)
+    after = captured["X"]
+    early = np.asarray(before.index.normalize() < days[7])
+    # the rows before day 7 keep their own volume, so their predictor can only differ if it used later bars
+    pd.testing.assert_series_equal(before.loc[early, "lvol_tod"], after.loc[early, "lvol_tod"])
+    assert not np.allclose(before.loc[~early, "lvol_tod"].to_numpy(dtype=float), after.loc[~early, "lvol_tod"].to_numpy(dtype=float), equal_nan=True)
+
+
+def test_validation_rows_cannot_change_the_training_matrix_or_the_candidate_matrices(long, monkeypatch):
+    """Perturb everything on or after the validation start; the matrices the fitter and the tuning callback see must not move."""
+    from intraday import models
+    captured = _spy_on_the_fitter(monkeypatch)
+    pipelines.run_fold(long, FOLD, 15, "ridge", "pooled_ids", **FAST)
+    inner_fit, _ = models.inner_split(captured["times"])
+    cand_before = captured["prepare"](inner_fit)
+    train_before = captured["X"]
+    wrecked = long.copy()
+    after_start = np.asarray(wrecked.index >= FOLD.val_start)
+    for c in ("lvol_ma_5", "lrv_5", "lrv_15", "spread_bp", "rv_15", "y_15", "xlrv_15"):
+        wrecked.loc[after_start, c] = wrecked.loc[after_start, c] * 9.0 + 4.0
+    pipelines.run_fold(wrecked, FOLD, 15, "ridge", "pooled_ids", **FAST)
+    pd.testing.assert_frame_equal(train_before, captured["X"])
+    cand_after = captured["prepare"](inner_fit)
+    pd.testing.assert_frame_equal(cand_before[0], cand_after[0])
+    np.testing.assert_array_equal(cand_before[1], cand_after[1])
