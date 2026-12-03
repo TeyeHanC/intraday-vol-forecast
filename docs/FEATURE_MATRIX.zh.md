@@ -37,7 +37,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 64 项，已完成 61 项，进行中 3 项，未开始 0 项。
+进度：共 64 项，已完成 62 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -71,7 +71,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
 | F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
 | F30 | 报告用的表格和图 | 7, 8 | `scripts/make_tables.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
-| F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]` (script written, NOT run) |
+| F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]`; run once on 2026-12-03 as `attempt_000_first` (results in report section 8) |
 | F32 | 报告：四个主要发现和概念解释 | 8 | `reports/` |  | all | Claude | 进行中 |  |
 | F33 | 提交包：README，以及能直接运行的干净代码 | upload | `README.md` |  | upload | Claude | 进行中 |  |
 | F34 | 团队工作流：贡献指南、PR 模板、提交模板、进度汇总脚本 | all | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.gitmessage`, `scripts/matrix_status.py` | `test_matrix_status` | summarizing work |  | 已完成 | commit tagged `[F34]` |
@@ -97,7 +97,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F54 | 真实预测器边界上的集成测试（交给拟合函数的矩阵、离散参考字段、标记轮换被打断的情形） | 6, 7 | `tests/` | `test_pipelines`, `test_evaluation`, `test_run_final` | mutation survivors | Claude | 已完成（待复核） | commit tagged `[F54]` |
 | F55 | 记录剩余假设：冻结基线与历史基线、标记阈值处的并列规则、7 月暴露的措辞、缺失的一根 K 线不等于没有成交 | all | `reports/report.md`, `docs/` |  | R33 | Claude | 已完成（待复核） | commit tagged `[F55]` |
 | F56 | 数据早期暴露的说明：暴露了什么、影响了什么（对照 git 历史里最早的画像）、做了什么改变、哪些无法撤销，以及一份披露草稿 | 6 | `docs/HOLDOUT_STORY.md`, `reports/report.md` |  | I7 | Claude | 已完成（待复核） | commit tagged `[F56]` |
-| F57 | 最终运行的准备：在 6 月开发期数据上演练最终评分路径、冻结选择的建议，以及给独立执行者（Codex）的提示词 | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  | final July test | Claude | 进行中 |  |
+| F57 | 最终运行的准备：在 6 月开发期数据上演练最终评分路径、冻结选择的建议，以及给独立执行者（Codex）的提示词 | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  | final July test | Claude | 已完成（待复核） |  |
 | F58 | 大规模运行前的预检关口：由独立执行者先复查测试、冒烟运行、最终路径的演练和运行身份，再开始大规模执行；修复的流程是定位、更新功能矩阵、修改、重跑 | 6 | `CONTRIBUTING.md`, `scripts/rehearse_final.py`, `docs/CODEX_FIX_AND_RERUN_PROMPT.md` |  | process | Claude | 已完成（待复核） | commit tagged `[F58]` |
 | F59 | 功能矩阵里的不变量表（A0），以及一个测试保证每条不变量都由真实存在的测试来强制；新增功能在开发之前必须先写明它受哪些不变量约束 | process | `docs/FEATURE_MATRIX.md`, `tests/test_invariants.py`, `CONTRIBUTING.md` | `test_invariants` | process | Claude | 已完成（待复核） | commit tagged `[F59]` |
 | F60 | 冻结功能矩阵之前，由独立读者通读整个 PDF 和 17 个数据文件（涉及统计只用 2021-07-01 之前的数据），列出要求、缺失的不变量和没有证据的数据假设 | process | `docs/CODEX_SPEC_AND_DATA_AUDIT_PROMPT.md` |  | process, I7 | Claude | 已完成（待复核） | commit tagged `[F60]` |

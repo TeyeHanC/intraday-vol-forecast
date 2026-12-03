@@ -1,0 +1,34 @@
+{
+  "id": "attempt_000_first",
+  "time": "2026-12-03T12:48:35",
+  "choice": {
+    "5": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    },
+    "15": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    },
+    "30": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    }
+  },
+  "allow_rerun": false
+}

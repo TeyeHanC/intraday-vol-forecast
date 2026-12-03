@@ -1,0 +1,34 @@
+{
+  "id": "attempt_000_first",
+  "time": "2026-12-03T12:58:30",
+  "commit": "d077873901e69239ef78d4ebf137000f8bb76b62",
+  "choice": {
+    "5": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    },
+    "15": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    },
+    "30": {
+      "model": "xgb",
+      "pipeline": "pooled_ids",
+      "feature_set": "ALL",
+      "clf": {
+        "model": "xgb",
+        "pipeline": "pooled_ids"
+      }
+    }
+  }
+}

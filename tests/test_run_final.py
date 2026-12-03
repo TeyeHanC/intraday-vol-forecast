@@ -40,7 +40,9 @@ def test_refuses_a_second_run_unless_allowed(tmp_path):
 
 
 def test_the_final_test_was_never_run_by_accident():
-    assert not (ROOT / "reports" / "results" / "final").exists()        # until the independent runner has done the one look
+    final = ROOT / "reports" / "results" / "final"                      # the one look was taken on 2026-12-03 (attempt_000_first)
+    if final.exists():
+        assert sorted(f.stem for f in (final / "attempts").glob("*.json")) == ["attempt_000_first"]   # no second look
     choice = ROOT / "reports" / "final_choice.json"
     if choice.exists():                                                 # frozen on 2026-12-03 (D20): it must stay valid
         rf.validate_frozen_choices(__import__("json").loads(choice.read_text()))

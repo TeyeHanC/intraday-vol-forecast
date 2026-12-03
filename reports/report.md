@@ -181,11 +181,31 @@ Terms: the learning rate shrinks the contribution of each new tree; the minimum 
 creates its own exclusive attempt file before it reads July, writes its outputs to its own folder and refuses an ordinary second run while any attempt file exists. The baseline is scored on exactly the same rows as the model; results are reported overall and by asset, time of day and market regime, with the same cautions as Section 7.
 The run is made by an independent runner who changes nothing after seeing the result.
 
-*Result.* Not yet available. This section is filled from `reports/results/final/<attempt>/final_metrics.csv` after the single run.
+*Result.* One attempt (`attempt_000_first`, code commit `d077873`, run by an independent runner in about 10 minutes; all 180 tests and the June rehearsal passed first). Baseline and model were scored on exactly the same rows (n = 101,709 / 99,059 / 95,084 at H = 5 / 15 / 30; 17 assets, July 1 to July 30; about 28% fewer rows than a June fold because several files end early in July). Frozen choice for every horizon: XGBoost, pooled with ids, all predictors; classifier XGBoost, pooled with ids.
+
+| H | model | R2 oos | RMSE | MAE | Spearman | baseline RMSE |
+|---|---|---|---|---|---|---|
+| 5 | XGBoost pooled+ids | 0.494 | 1.699 | 0.719 | 0.641 | 2.388 |
+| 15 | XGBoost pooled+ids | 0.540 | 0.619 | 0.263 | 0.836 | 0.914 |
+| 30 | XGBoost pooled+ids | 0.710 | 0.259 | 0.185 | 0.894 | 0.480 |
+
+Top-decile classification (flag = per-asset top-decile threshold from the fit rows; the July positive rate is 6.2% / 5.9% / 5.4%):
+
+| H | model | PR-AUC | ROC-AUC | recall at flag | precision at flag | ECE | Brier |
+|---|---|---|---|---|---|---|---|
+| 5 | baseline | 0.264 | 0.778 | 0.399 | 0.249 | | |
+| 5 | XGBoost | 0.513 | 0.925 | 0.663 | 0.413 | 0.004 | 0.040 |
+| 15 | baseline | 0.340 | 0.834 | 0.488 | 0.286 | | |
+| 15 | XGBoost | 0.625 | 0.947 | 0.764 | 0.448 | 0.002 | 0.033 |
+| 30 | baseline | 0.332 | 0.843 | 0.507 | 0.272 | | |
+| 30 | XGBoost | 0.634 | 0.949 | 0.790 | 0.424 | 0.005 | 0.030 |
+
+*Reading.* The July R2 (0.494, 0.540, 0.710) is close to the validation R2 of the same configuration (0.476, 0.538, 0.702): the model did not fall apart on unseen data, and it beats the historical-volatility baseline at every horizon (the baseline R2 is zero by construction, RMSE falls by 29% to 46%). Spearman is also higher than the baseline's at every horizon. The classifier's probabilities are well calibrated (ECE at most 0.005) and PR-AUC is about twice the baseline's.
+Cautions that apply to July as to Section 7: the baseline QLIKE is enormous (about 10^5 at all horizons, and the XGBoost QLIKE at H = 5 is 1,157) because of the minutes with exactly zero realized volatility on illiquid names (TGP, USX), so QLIKE is only informative at H = 15 and 30 (0.333 and 0.150); the per-asset table shows R2 from 0.34 (NET) to 0.64 (UBS) at H = 15; the H = 30 classification slice at 14:30 has no positive at all (7,950 rows), so its PR-AUC is undefined; the test is one month, so the differences between XGBoost and the linear models seen in validation (about 0.001 at H = 5 and 15) are far too small to be tested here and were not re-examined. Nothing was tuned or changed after the result was seen (INV5). Full tables: `reports/results/final/attempt_000_first/` (`final_metrics.csv`, slices by asset, time of day and regime).
 
 ## 9. Decisions and limitations
 
-All design choices that the description leaves open are listed with their status in `docs/QUESTIONS.md` (D1-D19). The main ones: missing minutes are carried
+All design choices that the description leaves open are listed with their status in `docs/QUESTIONS.md` (D1-D20). The main ones: missing minutes are carried
 forward (D8), eps = 1e-8 (D3), windows are partial at the open (D18), per-asset top-decile thresholds (D1), regime terciles of the cross-asset mean volatility (D6), a time-of-day volume baseline frozen on the fit rows (D19). The independent review of 2026-12-02 and our response are in `docs/reviews/`; its findings changed the data handling, the validation protocol and the tables, and every validation result in this report was produced after those fixes.
 Limitations: about six months of data from one year; assets with different coverage; illiquid names (TGP, USX) have a large share of exactly-zero volatility at H = 5;
 the July test set is short; predictions of log volatility are not bias-corrected before QLIKE.
