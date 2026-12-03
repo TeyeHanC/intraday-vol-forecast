@@ -222,7 +222,7 @@ Team of five (Columbia IEOR E4525). The capabilities column is to be filled by e
 | member | UNI | capabilities (F-ids) they own and can explain |
 |---|---|---|
 | Zitian (Teddy) Chen | zc2949 | *to be filled* |
+| Hancen Fan | hf2553 | *to be filled* |
 | David Guo | zg2626 | *to be filled* |
 | Yang Dai | yd2915 | *to be filled* |
 | Bowen Wang | bw2953 | *to be filled* |
-| Hancen Fan | hf2553 | *to be filled* |
