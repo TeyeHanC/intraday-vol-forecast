@@ -65,9 +65,33 @@ def test_classification_metrics_and_calibration():
     assert np.isnan(base["ece"]) and np.isclose(base["pr_auc"], m["pr_auc"])
 
 
-def test_single_class_returns_nan_not_an_error():
-    d = pd.DataFrame({"y": np.zeros(10), "pred": np.linspace(0, 1, 10)})
-    assert np.isnan(ev.classification_metrics(d)["pr_auc"])
+def test_single_class_keeps_the_metrics_that_are_defined():
+    """Review R11: ranking metrics are undefined with one class, Brier and precision are not."""
+    d = pd.DataFrame({"y": np.ones(2), "pred": [0.2, 0.4]})
+    m = ev.classification_metrics(d)
+    assert np.isnan(m["pr_auc"]) and np.isnan(m["roc_auc"])
+    assert np.isclose(m["brier"], ((0.8) ** 2 + (0.6) ** 2) / 2)
+    assert m["recall_at_flag"] == 0.5 and m["precision_at_flag"] == 1.0      # a 10% budget of 2 rows flags 1 row
+    assert ev.classification_metrics(pd.DataFrame({"y": [], "pred": []}))["n"] == 0
+
+
+def test_tied_scores_share_a_calibration_bin_whatever_the_row_order():
+    grouped = pd.DataFrame({"y": [1.0] * 10 + [0.0] * 10, "pred": 0.5})
+    alternating = pd.DataFrame({"y": [1.0, 0.0] * 10, "pred": 0.5})
+    assert np.isclose(ev.classification_metrics(grouped)["ece"], ev.classification_metrics(alternating)["ece"])
+    assert np.isclose(ev.classification_metrics(grouped)["ece"], 0.0)       # 0.5 predicted, 0.5 observed
+
+
+def test_qlike_clips_a_negative_implied_forecast_before_squaring():
+    rv = np.array([0.001])
+    assert np.isfinite(ev.qlike(rv, np.array([np.log(1e-12)])))               # exp(pred) - eps < 0 is clipped to 0
+
+
+def test_nonfinite_rows_are_dropped_and_counted_not_propagated():
+    d = frame(200)
+    d.iloc[3, d.columns.get_loc("pred")] = np.nan
+    m = ev.regression_metrics(d)
+    assert m["n"] == 199 and m["n_dropped"] == 1 and np.isfinite(m["rmse"]) and np.isfinite(m["r2_oos"])
 
 
 def test_tod_bucket_labels():
@@ -85,15 +109,32 @@ def test_slices_add_up_to_the_whole():
     assert set(ev.slice_metrics(d, "tod").index) <= set(ev.tod_bucket(pd.Series(range(0, 390, 30))))
 
 
-def test_market_regime_cut_points_use_training_time_only():
+def test_market_regime_cut_points_use_eligible_training_rows_only():
     idx = pd.date_range("2021-03-01 09:30", periods=600, freq="1min", tz=config.TIMEZONE)
     rng = np.random.default_rng(2)
-    long = pd.DataFrame({"lrv_30": rng.normal(size=600)}, index=idx)
-    cut = idx[400]
-    r1 = ev.market_regime(long, cut)
+    long = pd.DataFrame({"lrv_30": rng.normal(-5, 0.5, size=600)}, index=idx)
+    train = np.arange(600) < 400
+    r1 = ev.market_regime(long, train)
     long2 = long.copy()
-    long2.iloc[400:] += 50.0                               # a calm-or-wild future must not move the cut points
-    r2 = ev.market_regime(long2, cut)
+    long2.iloc[400:] += 3.0                                # a wilder future must not move the cut points
+    r2 = ev.market_regime(long2, train)
     assert (r1.iloc[:400] == r2.iloc[:400]).all()
     assert (r2.iloc[400:] == 2).all()
-    assert set(r1.unique()) == {0, 1, 2}
+    assert set(r1.dropna().unique()) == {0, 1, 2}
+
+
+def test_rows_outside_the_training_mask_do_not_set_the_cut_points():
+    """Review R5: a row before the cutoff but not eligible for training must not influence the terciles."""
+    idx = pd.date_range("2021-03-01 09:30", periods=3, freq="1min", tz=config.TIMEZONE)
+    long = pd.DataFrame({"lrv_30": np.log(np.array([0.0001, 0.01, 0.1]) + config.EPS)}, index=idx)
+    with_ineligible = ev.market_regime(long, np.array([True, True, True]))
+    only_eligible = ev.market_regime(long, np.array([False, True, True]))
+    assert with_ineligible.iloc[1] != only_eligible.iloc[1]                  # the eligibility mask matters
+    assert only_eligible.iloc[0] == 0                                        # below the eligible cut points
+
+
+def test_a_missing_market_value_has_a_missing_regime_not_regime_two():
+    idx = pd.date_range("2021-03-01 09:30", periods=4, freq="1min", tz=config.TIMEZONE)
+    long = pd.DataFrame({"lrv_30": [np.log(0.001), np.log(0.01), np.log(0.02), np.nan]}, index=idx)
+    r = ev.market_regime(long, np.array([True, True, True, False]))
+    assert np.isnan(r.iloc[3])

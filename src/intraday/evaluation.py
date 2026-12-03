@@ -34,18 +34,26 @@ VAR_FLOOR = 1e-12     # floor on variances inside QLIKE (a variance of 1e-12 is 
 def qlike(rv: np.ndarray, log_pred: np.ndarray, eps: float = config.EPS) -> float:
     """Mean QLIKE of the variance forecast implied by a log-RV forecast (D15)."""
     v = np.maximum(np.asarray(rv, dtype="float64") ** 2, VAR_FLOOR)
-    h = np.maximum((np.exp(np.asarray(log_pred, dtype="float64")) - eps) ** 2, VAR_FLOOR)
+    forecast_rv = np.maximum(np.exp(np.asarray(log_pred, dtype="float64")) - eps, 0.0)   # clip before squaring
+    h = np.maximum(forecast_rv ** 2, VAR_FLOOR)
     r = v / h
     return float(np.mean(r - np.log(r) - 1.0))
 
 
 def regression_metrics(df: pd.DataFrame) -> dict:
     """Metrics for one set of predictions; the baseline's own errors are included for reference."""
+    cols = ["y", "pred", "base", "rv"]
+    finite = np.isfinite(df[cols].to_numpy(dtype=float)).all(axis=1)       # one policy: nonfinite rows are dropped and counted
+    n_dropped = int((~finite).sum())
+    df = df[finite]
+    if len(df) == 0:
+        return {"n": 0, "n_dropped": n_dropped, **{k: np.nan for k in ("mae", "rmse", "r2_oos", "qlike", "spearman", "base_mae", "base_rmse", "base_qlike")}}
     y, p, b = df["y"].to_numpy(), df["pred"].to_numpy(), df["base"].to_numpy()
     sse_m, sse_b = np.sum((y - p) ** 2), np.sum((y - b) ** 2)
     rho = spearmanr(p, y).statistic if len(df) > 2 and np.std(p) > 0 else np.nan
     return {
         "n": int(len(df)),
+        "n_dropped": n_dropped,
         "mae": float(np.mean(np.abs(y - p))),
         "rmse": float(np.sqrt(np.mean((y - p) ** 2))),
         "r2_oos": float(1.0 - sse_m / sse_b) if sse_b > 0 else np.nan,
@@ -72,21 +80,31 @@ def recall_at_flag_rate(y: np.ndarray, score: np.ndarray, rate: float = 0.10) ->
 def calibration_table(y: np.ndarray, prob: np.ndarray, bins: int = 10) -> pd.DataFrame:
     """Reliability table: rows are quantile bins of the predicted probability."""
     d = pd.DataFrame({"y": np.asarray(y, dtype=float), "p": np.asarray(prob, dtype=float)})
-    d["bin"] = pd.qcut(d["p"].rank(method="first"), bins, labels=False, duplicates="drop")
+    if d["p"].nunique() == 1:
+        d["bin"] = 0                                    # identical scores cannot be split by row order
+    else:
+        d["bin"] = pd.qcut(d["p"], bins, labels=False, duplicates="drop")
     t = d.groupby("bin").agg(n=("y", "size"), mean_pred=("p", "mean"), observed=("y", "mean")).reset_index()
     return t
 
 
 def classification_metrics(df: pd.DataFrame, probability: bool = True, flag_rate: float = 0.10) -> dict:
     """PR-AUC, recall among high-volatility rows, calibration summary. ``probability=False`` for a score
-    that is not a probability (the baseline): calibration is then not reported."""
+    that is not a probability (the baseline): calibration is then not reported. With a single class the
+    ranking metrics (PR-AUC, ROC-AUC) are undefined and reported as missing; recall, precision, ECE and Brier stay defined."""
+    nan_keys = ("pr_auc", "roc_auc", "recall_at_flag", "precision_at_flag", "ece", "brier")
+    df = df[np.isfinite(df[["y", "pred"]].to_numpy(dtype=float)).all(axis=1)]
+    if len(df) == 0:
+        return {"n": 0, "pos_rate": np.nan, **{k: np.nan for k in nan_keys}}
     y, s = df["y"].to_numpy(), df["pred"].to_numpy()
     out = {"n": int(len(df)), "pos_rate": float(np.mean(y))}
-    if len(np.unique(y)) < 2:
-        return {**out, "pr_auc": np.nan, "roc_auc": np.nan, "recall_at_flag": np.nan, "precision_at_flag": np.nan, "ece": np.nan, "brier": np.nan}
     rec, prec = recall_at_flag_rate(y, s, flag_rate)
-    out.update(pr_auc=float(average_precision_score(y, s)), roc_auc=float(roc_auc_score(y, s)),
-               recall_at_flag=rec, precision_at_flag=prec)
+    both = len(np.unique(y)) == 2
+    out.update(
+        pr_auc=float(average_precision_score(y, s)) if both else np.nan,
+        roc_auc=float(roc_auc_score(y, s)) if both else np.nan,
+        recall_at_flag=rec, precision_at_flag=prec,
+    )
     if probability:
         cal = calibration_table(y, s)
         out["ece"] = float(np.sum(cal["n"] / cal["n"].sum() * np.abs(cal["mean_pred"] - cal["observed"])))
@@ -106,15 +124,19 @@ def tod_bucket(mso: pd.Series, minutes: int = 30) -> pd.Series:
 
 
 def market_regime(
-    long: pd.DataFrame, train_end: pd.Timestamp, column: str = "lrv_30", q: tuple[float, float] = (1 / 3, 2 / 3)
+    long: pd.DataFrame, train, column: str = "lrv_30", q: tuple[float, float] = (1 / 3, 2 / 3), eps: float = config.EPS
 ) -> pd.Series:
     """Market-volatility regime 0 (calm), 1, 2 (turbulent) for every timestamp (decision D6).
 
-    The market level is the mean of ``column`` over the assets present at that minute; the tercile cut points come
-    from timestamps before ``train_end`` only."""
-    mkt = long[column].groupby(level=0).mean()
-    lo, hi = mkt[mkt.index < train_end].quantile(list(q)).to_numpy()
-    return pd.Series(np.where(mkt < lo, 0, np.where(mkt < hi, 1, 2)), index=mkt.index, name="regime")
+    The market level is the mean over the assets present at that minute of their past realized volatility
+    (exp of ``column`` minus eps, so a mean of RV, not of log RV). The tercile cut points come from the timestamps of
+    the ELIGIBLE TRAINING rows only (``train`` is a boolean mask over ``long``). A minute with no market value has a missing regime."""
+    rv = (np.exp(long[column].astype(float)) - eps).clip(lower=0.0)
+    mkt = rv.groupby(level=0).mean()
+    mkt_train = rv[np.asarray(train, dtype=bool)].groupby(level=0).mean()
+    lo, hi = mkt_train.quantile(list(q)).to_numpy()
+    regime = pd.Series(np.where(mkt < lo, 0, np.where(mkt < hi, 1, 2)), index=mkt.index, name="regime", dtype="float64")
+    return regime.where(mkt.notna() & np.isfinite(lo) & np.isfinite(hi))
 
 
 def add_slices(preds: pd.DataFrame, regime: pd.Series | None = None) -> pd.DataFrame:
@@ -128,5 +150,5 @@ def add_slices(preds: pd.DataFrame, regime: pd.Series | None = None) -> pd.DataF
 def slice_metrics(preds: pd.DataFrame, by: str, task: str = "reg", **kw) -> pd.DataFrame:
     """Metrics for each value of the column ``by`` (asset, tod, regime, ...)."""
     f = regression_metrics if task == "reg" else lambda d: classification_metrics(d, **kw)
-    rows = {k: f(g) for k, g in preds.groupby(by, observed=True)}
+    rows = {k: f(g) for k, g in preds.groupby(by, observed=True, dropna=False)}
     return pd.DataFrame(rows).T.rename_axis(by)

@@ -61,3 +61,25 @@ def test_rerun_keeps_the_history_of_markers(tmp_path):
     rf.reserve_attempt(marker, {"a": 2}, allow_rerun=True)
     old = [p for p in tmp_path.glob("STARTED.*.json")]
     assert len(old) == 1 and '"a": 1' in old[0].read_text() and '"a": 2' in marker.read_text()
+
+
+def test_score_horizon_slices_regression_and_classification_on_a_validation_style_fold():
+    """Exercise the final scorer on synthetic data and a March fold (never on July)."""
+    import numpy as np
+    import pandas as pd
+
+    from intraday import config, dataset, validation
+    from tests.test_features import make_grid
+
+    own = {a: dataset.build_own_from_grid(make_grid(14, seed=i, p_missing=0.03)) for i, a in enumerate("ABC")}
+    long = dataset.stack(dataset.attach_cross(own))
+    fold = validation.Fold("t", pd.Timestamp("2021-03-01", tz=config.TIMEZONE), pd.Timestamp("2021-03-11", tz=config.TIMEZONE),
+                           pd.Timestamp("2021-03-11", tz=config.TIMEZONE), pd.Timestamp("2021-03-20", tz=config.TIMEZONE))
+    choice = {"model": "ridge", "pipeline": "pooled", "clf": {"model": "logit", "pipeline": "pooled"}}
+    rows, slices, frames, infos = rf.score_horizon(long, fold, 15, choice)
+    assert {(r["task"], r["model"]) for r in rows} == {("reg", "baseline"), ("reg", "ridge pooled"), ("clf", "baseline"), ("clf", "logit pooled")}
+    assert {k[0] for k in slices} == {"asset", "tod", "regime"} and {k[1] for k in slices} == {"reg", "clf"}
+    reg = [r for r in rows if r["task"] == "reg"]
+    assert reg[0]["n"] == reg[1]["n"]                                  # baseline and model scored on the same rows
+    assert sum(slices[("asset", "reg", "baseline")]["n"]) == reg[0]["n"]
+    assert "clf_logit_pooled_H15" in frames and "reg_ridge_pooled_H15" in frames

@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import precision_recall_curve
 
+import run_experiments as rx
 from intraday import config, dataset, evaluation as ev, runs, validation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,8 +52,11 @@ def _key(df: pd.DataFrame) -> pd.MultiIndex:
 
 
 def load_all() -> dict[runs.RunSpec, pd.DataFrame]:
+    """Runs made by the current code only (run files carry a code version)."""
     out = {}
     for spec, _ in runs.load_specs():
+        if spec.fold not in FOLDS:
+            raise ValueError(f"unexpected validation fold in a saved run: {spec.fold}")
         p = runs.load_preds(spec)
         p["asset"] = p["asset"].astype(str)
         out[spec] = p
@@ -60,25 +64,52 @@ def load_all() -> dict[runs.RunSpec, pd.DataFrame]:
 
 
 def common(frames: list[pd.DataFrame]) -> list[pd.DataFrame]:
+    """Cut every frame to the (time, asset) rows all of them predicted and that are finite in all of them.
+    A duplicate key is an error (review R4)."""
     keys = [_key(f) for f in frames]
+    for k in keys:
+        if not k.is_unique:
+            raise ValueError("duplicate (time, asset) key in a prediction frame")
     inter = functools.reduce(lambda a, b: a.intersection(b), keys)
-    return [f[k.isin(inter)] for f, k in zip(frames, keys)]
+    good = None
+    for f, k in zip(frames, keys):
+        fin = pd.Series(np.isfinite(f[["pred", "base", "y", "rv"]].to_numpy(dtype=float)).all(axis=1), index=k)
+        fin = fin[fin.index.isin(inter)]
+        good = fin if good is None else (good & fin.reindex(good.index))
+    good_keys = good.index[good.to_numpy()]
+    return [f[k.isin(good_keys)] for f, k in zip(frames, keys)]
 
 
-def group_common(all_runs, select, group_by=("horizon",)) -> dict[tuple, list[tuple[runs.RunSpec, pd.DataFrame]]]:
-    """Runs picked by ``select`` grouped by ``group_by`` fields and by fold, each group cut to common rows;
-    folds of one group are then concatenated per run so a run's frame covers all folds present."""
-    specs = [s for s in all_runs if select(s)]
-    groups: dict[tuple, dict] = {}
-    for s in specs:
-        groups.setdefault(tuple(getattr(s, g) for g in group_by), {}).setdefault(s.fold, []).append(s)
+def expected_specs(select) -> set[runs.RunSpec]:
+    """Every run the planned grid needs for the comparison picked by ``select`` (E1, E2, E5, LOAO)."""
+    return {s for s in rx.make_specs(["e1", "e2", "e5", "loao"], list(HORIZONS), list(FOLDS)) if select(s)}
+
+
+def group_common(all_runs, select, group_by=("horizon",), expected=None) -> dict[tuple, list[tuple[runs.RunSpec, pd.DataFrame]]]:
+    """Runs picked by ``select``, grouped by the ``group_by`` fields.
+
+    Within a group every fold is cut to its common rows, then the folds are concatenated per run. A group is built
+    only if EVERY run the plan requires for it exists, so a partly finished job can never put different folds or
+    models into one comparison (review R4). ``expected`` is the planned set (default: the runs that exist)."""
+    planned = expected if expected is not None else {s for s in all_runs if select(s)}
+    groups: dict[tuple, set] = {}
+    for s in planned:
+        if select(s):
+            groups.setdefault(tuple(getattr(s, g) for g in group_by), set()).add(s)
     out = {}
-    for g, by_fold in groups.items():
-        per_run: dict[runs.RunSpec, list] = {}
+    for g, required in groups.items():
+        missing = [s for s in required if s not in all_runs]
+        if missing:
+            print(f"skipping comparison {dict(zip(group_by, g))}: {len(missing)} of {len(required)} runs missing")
+            continue
+        by_fold: dict[str, list] = {}
+        for s in required:
+            by_fold.setdefault(s.fold, []).append(s)
+        per_run: dict[tuple, list] = {}
         for fold, ss in by_fold.items():
             for s, f in zip(ss, common([all_runs[s] for s in ss])):
                 per_run.setdefault((s.exp, s.task, s.model, s.pipeline, s.feature_set, s.horizon), []).append(f.assign(fold=fold))
-        out[g] = [(runs.RunSpec(*k, "all"), pd.concat(v)) for k, v in per_run.items()]
+        out[g] = [(runs.RunSpec(*k, "all"), pd.concat(v)) for k, v in sorted(per_run.items())]
     return out
 
 
@@ -119,16 +150,23 @@ def md(df: pd.DataFrame, floatfmt="{:.3f}") -> str:
 # E1: models x pipelines
 
 def e1_tables(all_runs):
-    g = group_common(all_runs, lambda s: s.exp == "e1")
-    rows = []
+    sel = lambda s: s.exp == "e1"
+    exp = expected_specs(sel)
+    g = group_common(all_runs, sel, expected=exp)
+    rows, rows_fw = [], []
     for (h,), items in g.items():
         for spec, f in items:
             rows.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f)})
+            # sensitivity: only minutes where the baseline sees a full H-minute window (at least H minutes after the open)
+            rows_fw.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["mso"] >= h])})
+    if not rows:
+        return pd.DataFrame(columns=["H", "model", "pipeline"]), g
     t = pd.DataFrame(rows).sort_values(["H", "model", "pipeline"])
     table(t, "e1_summary.csv", index=False)
+    table(pd.DataFrame(rows_fw).sort_values(["H", "model", "pipeline"]), "e1_summary_fullwindow.csv", index=False)
 
     byfold = []
-    gf = group_common(all_runs, lambda s: s.exp == "e1", group_by=("horizon", "fold"))
+    gf = group_common(all_runs, sel, group_by=("horizon", "fold"), expected=exp)
     for (h, fold), items in gf.items():
         for spec, f in items:
             m = ev.regression_metrics(f)
@@ -165,8 +203,15 @@ def fig_r2(t: pd.DataFrame):
 # ---------------------------------------------------------------------------
 # slices
 
-def regimes(long: pd.DataFrame) -> dict[str, pd.Series]:
-    return {name: ev.market_regime(long, f.val_start - pd.Timedelta(minutes=config.GAP_MINUTES)) for name, f in FOLDS.items()}
+def regimes(long: pd.DataFrame) -> dict[tuple, pd.Series]:
+    """Regime per timestamp for each (horizon, fold); cut points from that fold's eligible training rows."""
+    out = {}
+    for h in HORIZONS:
+        valid = dataset.valid_rows(long, h).to_numpy()
+        for name, f in FOLDS.items():
+            train, _ = validation.split_masks(long.index, f, config.GAP_MINUTES)
+            out[(h, name)] = ev.market_regime(long, train & valid)
+    return out
 
 
 def slice_tables(g, regime_by_fold):
@@ -177,7 +222,7 @@ def slice_tables(g, regime_by_fold):
             if (spec.model, spec.pipeline) in pick:
                 parts = []
                 for fold, ff in f.groupby("fold"):
-                    parts.append(ev.add_slices(ff, regime_by_fold[fold]))
+                    parts.append(ev.add_slices(ff, regime_by_fold[(h, fold)]))
                 frames[(h, spec.model, spec.pipeline)] = pd.concat(parts)
     out = {"asset": [], "tod": [], "regime": []}
     for (h, m, p), f in frames.items():
@@ -279,7 +324,7 @@ def fig_regime(sl):
 def ablation(all_runs):
     def sel(s):
         return (s.exp == "e2") or (s.exp == "e1" and s.pipeline == "pooled_ids" and s.model in ("lasso", "xgb"))
-    g = group_common(all_runs, sel)
+    g = group_common(all_runs, sel, expected=expected_specs(sel))
     rows = []
     for (h,), items in g.items():
         for spec, f in items:
@@ -310,14 +355,19 @@ def ablation(all_runs):
 # ---------------------------------------------------------------------------
 # E5 classification
 
-def classification(all_runs):
-    g = group_common(all_runs, lambda s: s.exp == "e5")
-    rows, curves, cal = [], {}, []
+def classification(all_runs, regime_by_fold):
+    sel = lambda s: s.exp == "e5"
+    g = group_common(all_runs, sel, expected=expected_specs(sel))
+    rows, curves, cal, slice_rows = [], {}, [], {"asset": [], "tod": [], "regime": []}
     for (h,), items in g.items():
         for spec, f in items:
             f = f[f["y"].notna()]
             m = ev.classification_metrics(f, probability=spec.model != "baseline")
             rows.append({"H": h, "model": spec.model, **m})
+            sliced = pd.concat([ev.add_slices(ff, regime_by_fold[(h, fold)]) for fold, ff in f.groupby("fold")])
+            for by in slice_rows:                                 # asset, time of day and regime slices (review R9)
+                sc = ev.slice_metrics(sliced, by, task="clf", probability=spec.model != "baseline")
+                slice_rows[by].append(sc.assign(H=h, model=spec.model).reset_index())
             p, r, _ = precision_recall_curve(f["y"], f["pred"])
             curves[(h, spec.model)] = (r, p)
             if spec.model != "baseline":
@@ -330,6 +380,9 @@ def classification(all_runs):
     table(t, "e5_classification.csv", index=False)
     if cal:
         table(pd.concat(cal), "e5_calibration.csv", index=False)
+    for by, parts in slice_rows.items():
+        if parts:
+            table(pd.concat(parts), f"e5_slices_{by}.csv", index=False)
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8))
     h = 15
     for m in ("baseline", "logit", "xgb"):
@@ -362,6 +415,11 @@ def classification(all_runs):
 def loao(all_runs):
     loao_specs = [s for s in all_runs if s.exp == "loao"]
     if not loao_specs:
+        return pd.DataFrame()
+    need = [s for s in expected_specs(lambda x: x.exp == "loao" or (x.exp == "e1" and x.horizon == 15 and x.fold == "fold4" and x.model in ("lasso", "xgb")
+            and x.pipeline in ("per_asset", "pooled", "pooled_ids")))]
+    if any(n not in all_runs for n in need):
+        print("skipping leave-one-asset-out table: the runs it is compared with are not all present")
         return pd.DataFrame()
     rows = []
     for ls in loao_specs:
@@ -475,11 +533,15 @@ def main() -> None:
     if not all_runs:
         return
     t, g = e1_tables(all_runs)
+    if t.empty:
+        print("no complete E1 comparison yet: all runs of a horizon, for all four folds, are needed")
+        return
     long = dataset.stack(dataset.attach_cross(dataset.load_own()))
-    sl = slice_tables(g, regimes(long))
+    regime_by_fold = regimes(long)
+    sl = slice_tables(g, regime_by_fold)
     fig_r2(t), fig_tod(sl), fig_assets(sl), fig_regime(sl)
     abl = ablation(all_runs)
-    clf = classification(all_runs)
+    clf = classification(all_runs, regime_by_fold)
     lo = loao(all_runs)
     fit_agg = fits_tables()
     fig_sweeps()

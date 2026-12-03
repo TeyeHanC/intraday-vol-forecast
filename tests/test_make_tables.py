@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -25,19 +26,53 @@ def test_common_rows_keeps_only_rows_every_run_predicted():
     assert len(a) == len(b) == 4 and set(a["asset"]) == {"A"}
 
 
-def test_group_common_pools_folds_after_cutting_each_fold_to_common_rows():
+def _specs(fold, models=("ridge", "xgb")):
     S = runs.RunSpec
+    return [S("e1", "reg", m, "pooled", "ALL", 15, fold) for m in models]
+
+
+def test_group_common_pools_folds_after_cutting_each_fold_to_common_rows():
     t = pd.date_range("2021-03-01 09:30", periods=3, freq="1min")
-    runs_ = {
-        S("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1"): _preds([(x, a) for x in t for a in "AB"], 0),
-        S("e1", "reg", "ridge", "per_asset", "ALL", 15, "fold1"): _preds([(x, "A") for x in t], 1),
-        S("e1", "reg", "ridge", "pooled", "ALL", 15, "fold2"): _preds([(x, a) for x in t for a in "AB"], 2),
-        S("e1", "reg", "ridge", "per_asset", "ALL", 15, "fold2"): _preds([(x, a) for x in t for a in "AB"], 3),
+    all_runs = {
+        _specs("fold1")[0]: _preds([(x, a) for x in t for a in "AB"], 0),
+        _specs("fold1")[1]: _preds([(x, "A") for x in t], 1),                      # xgb skipped asset B in fold 1
+        _specs("fold2")[0]: _preds([(x, a) for x in t for a in "AB"], 2),
+        _specs("fold2")[1]: _preds([(x, a) for x in t for a in "AB"], 3),
     }
-    g = mt.group_common(runs_, lambda s: s.exp == "e1")
-    items = {spec.pipeline: f for spec, f in g[(15,)]}
-    assert len(items["pooled"]) == 3 + 6 and len(items["per_asset"]) == 3 + 6    # fold1 cut to asset A, fold2 whole
-    assert set(items["pooled"]["fold"]) == {"fold1", "fold2"}
+    sel = lambda s: s.exp == "e1"
+    g = mt.group_common(all_runs, sel, expected=set(all_runs))
+    items = {spec.model: f for spec, f in g[(15,)]}
+    assert len(items["ridge"]) == 3 + 6 and len(items["xgb"]) == 3 + 6               # fold1 cut to asset A, fold2 whole
+    assert set(items["ridge"]["fold"]) == {"fold1", "fold2"}
+
+
+def test_a_comparison_missing_a_planned_run_is_not_built():
+    """Review R4: Ridge has folds 1 and 2 but XGBoost only fold 1; mixing them would conflate month and model."""
+    t = pd.date_range("2021-03-01 09:30", periods=3, freq="1min")
+    all_runs = {
+        _specs("fold1")[0]: _preds([(x, "A") for x in t], 0),
+        _specs("fold1")[1]: _preds([(x, "A") for x in t], 1),
+        _specs("fold2")[0]: _preds([(x, "A") for x in t], 2),
+    }
+    planned = set(_specs("fold1")) | set(_specs("fold2"))
+    g = mt.group_common(all_runs, lambda s: s.exp == "e1", expected=planned)
+    assert g == {}
+
+
+def test_duplicate_keys_are_an_error():
+    t = pd.date_range("2021-03-01 09:30", periods=2, freq="1min")
+    dup = _preds([(t[0], "A"), (t[0], "A"), (t[1], "A")], 0)
+    with pytest.raises(ValueError, match="duplicate"):
+        mt.common([dup, dup.iloc[:2]])
+
+
+def test_a_nonfinite_prediction_is_removed_from_every_model_of_the_group():
+    t = pd.date_range("2021-03-01 09:30", periods=3, freq="1min")
+    a = _preds([(x, "A") for x in t], 0)
+    b = _preds([(x, "A") for x in t], 1)
+    b.iloc[1, b.columns.get_loc("pred")] = np.nan
+    ca, cb = mt.common([a, b])
+    assert len(ca) == len(cb) == 2 and np.isfinite(cb["pred"]).all()
 
 
 def test_markdown_table_has_header_and_rows():
