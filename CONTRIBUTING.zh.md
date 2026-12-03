@@ -16,7 +16,7 @@
 5. **开 PR**：按 PR 模板填写。同一个 PR 里要：
    - 把这一行改成 `DONE`，在“Done in”填 PR 编号；
    - 附上这一行写明的测试（做特征的必须有防泄漏测试）；
-   - 如果解决或引出了决策（D）、数据检查（X）、问题（I），更新 [docs/QUESTIONS.md](docs/QUESTIONS.md)；
+   - 如果解决或引出了决策（D）、数据检查（X）、问题（I），更新 [docs/QUESTIONS.md](docs/QUESTIONS.md) 和 [docs/DECISION_MATRIX.md](docs/DECISION_MATRIX.md)；
    - 目标或日期变了，在 [docs/GOALS.md](docs/GOALS.md) 的更新日志里加一行；
    - 改过英文版矩阵，就运行 `.venv/bin/python scripts/sync_zh_matrix.py` 重新生成中文版。
 6. **合并**：影响结果的代码要有另一个人看过再合并，即 F11–F17（特征和防泄漏）、F19–F21（模型）、

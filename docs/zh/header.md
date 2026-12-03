@@ -10,7 +10,7 @@
 PR 里把对应行改成已完成。具体步骤见 [CONTRIBUTING.zh.md](../CONTRIBUTING.zh.md)。
 F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”一列手工填写。
 
-相关文件：[GOALS.md](GOALS.md)（里程碑和说明书要求对照表）、[QUESTIONS.md](QUESTIONS.md)（研究问题 RQ、设计决策 D、数据检查 X、给老师的问题 I）。
+相关文件：[DECISION_MATRIX.md](DECISION_MATRIX.md)（决策矩阵：每个设计决策 D 对应哪些 F 行、谁确认了）、[GOALS.md](GOALS.md)（里程碑和说明书要求对照表）、[QUESTIONS.md](QUESTIONS.md)（研究问题 RQ、设计决策 D、数据检查 X、给老师的问题 I）。
 
 ---
 

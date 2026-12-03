@@ -10,7 +10,7 @@
 PR 里把对应行改成已完成。具体步骤见 [CONTRIBUTING.zh.md](../CONTRIBUTING.zh.md)。
 F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”一列手工填写。
 
-相关文件：[GOALS.md](GOALS.md)（里程碑和说明书要求对照表）、[QUESTIONS.md](QUESTIONS.md)（研究问题 RQ、设计决策 D、数据检查 X、给老师的问题 I）。
+相关文件：[DECISION_MATRIX.md](DECISION_MATRIX.md)（决策矩阵：每个设计决策 D 对应哪些 F 行、谁确认了）、[GOALS.md](GOALS.md)（里程碑和说明书要求对照表）、[QUESTIONS.md](QUESTIONS.md)（研究问题 RQ、设计决策 D、数据检查 X、给老师的问题 I）。
 
 ---
 
@@ -37,7 +37,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 65 项，已完成 63 项，进行中 2 项，未开始 0 项。
+进度：共 66 项，已完成 64 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -106,6 +106,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F63 | 数据覆盖诊断：对照 NYSE 日历的整日缺档，以及多只资产同时缺的分钟；更正问题矩阵和报告里的数据事实 | 3 | `scripts/profile_data.py`, `docs/DATA_PROFILE.md`, `docs/QUESTIONS.md` |  | audit II | Claude | 已完成（待复核） | commit tagged `[F63]` |
 | F64 | run_all.sh 里加入预检步骤；审计提出的不变量列入 A0b 并标明状态；暴露说明里限定措辞；对审计的回应 | process | `scripts/run_all.sh`, `docs/FEATURE_MATRIX.md`, `docs/reviews/response_audit_2026-12-03.md` | `test_invariants` | audit III | Claude | 已完成（待复核） | commit tagged `[F64]` |
 | F65 | 根据独立通读（RP1-RP17）修改报告：更正暴露说明、QLIKE 机制、各折冠军、严格窗口敏感性、措辞和过时状态；新增市场状态与开盘重叠的表 | 8 | `reports/report.md`, `scripts/regime_overlap.py`, `docs/reviews/codex_report_read_2026-12-03.md` |  | report | Claude | 已完成（待复核） | commit tagged `[F65]` |
+| F66 | 决策矩阵：把设计决策 D1-D20 汇总成一张表，写明选择、原因、代价、状态、对应的 F 行和确认人（中英文），方便全队查看 | process | `docs/DECISION_MATRIX.md`, `docs/QUESTIONS.md` |  | team understanding | Claude | 已完成（待复核） | commit tagged `[F66]` |
 
 ---
 
