@@ -39,10 +39,10 @@ Related: [GOALS.md](GOALS.md) (milestones and requirement tracker), [QUESTIONS.m
 | F19 | Ridge and Lasso, alpha chosen inside the fold | 5 | `models.make_linear` | X, y -> model | | RQ1, RQ7 | Claude | DONE (needs review) | commit tagged `[F19]` |
 | F20 | XGBoost regressor, tuned inside the fold | 5 | `models.make_xgb` | X, y -> model | | RQ1, RQ7 | Claude | DONE (needs review) | commit tagged `[F20]` |
 | F21 | Classifiers for the top-decile task (regularized logistic, XGBoost) | 2, 7 | `models.make_classifier` | X, label -> model | | RQ5 | Claude | DONE (needs review) | commit tagged `[F21]` |
-| F22 | Pipeline: separate model per asset | 5 | `pipelines.per_asset` | folds -> predictions | | RQ3 | | OPEN |  |
-| F23 | Pipeline: single pooled model | 5 | `pipelines.pooled` | folds -> predictions | | RQ3 | | OPEN |  |
-| F24 | Pipeline: pooled with asset ids and per-asset normalized features | 5 | `pipelines.pooled_ids` | folds -> predictions | | RQ3 | | OPEN |  |
-| F25 | Leave-one-asset-out runs | 6 | `pipelines.loao` | assets -> predictions | | RQ3 | | OPEN |  |
+| F22 | Pipeline: separate model per asset | 5 | `pipelines.per_asset` | folds -> predictions | | RQ3 | Claude | WIP |  |
+| F23 | Pipeline: single pooled model | 5 | `pipelines.pooled` | folds -> predictions | | RQ3 | Claude | WIP |  |
+| F24 | Pipeline: pooled with asset ids and per-asset normalized features | 5 | `pipelines.pooled_ids` | folds -> predictions | | RQ3 | Claude | WIP |  |
+| F25 | Leave-one-asset-out runs | 6 | `pipelines.loao` | assets -> predictions | | RQ3 | Claude | WIP |  |
 | F26 | Regression metrics: MAE, RMSE (log vol), OOS R2 vs baseline, QLIKE, rank correlation | 7 | `evaluation.regression_metrics` | y, yhat -> numbers | | RQ1-RQ4 | | OPEN |  |
 | F27 | Classification metrics: PR-AUC, recall in top decile, calibration | 7 | `evaluation.classification_metrics` | label, prob -> numbers | | RQ5 | | OPEN |  |
 | F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | | OPEN |  |
