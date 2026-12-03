@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 42 项，已完成 40 项，进行中 2 项，未开始 0 项。
+进度：共 49 项，已完成 40 项，进行中 9 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -65,6 +65,13 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F40 | 公平的汇总表：只用完整的比较组、市场状态分界只用合格训练行、分类切分、指标边界情况 | 7 | `make_tables.py`, `evaluation.py` | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | 已完成（待复核） | commit tagged `[F40]` |
 | F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 已完成（待复核） | commit tagged `[F41]` |
 | F42 | 文档与代码同步；对独立复核的书面回应 | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  | R14 | Claude | 已完成（待复核） | commit tagged `[F42]` |
+| F43 | 时段成交量基线：历史训练行只用更早的训练日，评分行用冻结的完整训练基线；标准化在同一个特征上拟合 | 4.2, 6 | `prep.FoldPrep`, `pipelines._fit_predict` | `test_prep` | R15 | Claude | 进行中 |  |
+| F44 | 解析器在数值解析、去重和计数之前就应用开发阶段截止时间；同一分钟的多根报价保留时间上最晚的一根 | 3, 6 | `io.read_blocks`, `io.load_asset` | `test_io`, `test_stage_and_version` | R17, R24 | Claude | 进行中 |  |
+| F45 | 统一的比较辅助函数：相同键、所有模型都有限、参考列一致、顺序固定、空组跳过；汇总表和最终评分共用 | 7 | `evaluation.common_predictions`, `make_tables.py`, `run_final.py` | `test_evaluation`, `test_make_tables`, `test_run_final` | R16, R23 | Claude | 进行中 |  |
+| F46 | 运行和数据的身份：哈希包含验证代码和原始文件指纹，原子写入，生成的表先清空并盖版本章 | 6 | `version.py`, `runs.py`, `make_tables.py` | `test_stage_and_version` | R18 | Claude | 进行中 |  |
+| F47 | 扫描脚本改用 FoldPrep 修复；最终脚本在预留前校验冻结选择、载入对应窗口的数据集、用唯一名字归档标记 | 6, 7 | `run_sweeps.py`, `run_final.py` | `test_run_final`, `test_sweeps` | R19, R20 | Claude | 进行中 |  |
+| F48 | 价格类特征遵守交易时段掩码；增加基线窗口真实收益数的审计字段；去掉 10 棵树下限；增加“丢弃 prepare 结果就会失败”的测试 | 3, 7 | `features.price_vol`, `targets.build_targets`, `models.py`, `make_tables.py` | `test_features`, `test_targets`, `test_models` | R21, R22, R13 | Claude | 进行中 |  |
+| F49 | 更正冒烟结果的叙述、报告和回应的措辞、README 重跑说明 | all | `docs/reviews/`, `reports/report.md`, `README.md` |  | R25, R24, R14 | Claude | 进行中 |  |
 
 ---
 
