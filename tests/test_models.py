@@ -123,3 +123,26 @@ def test_xgb_refit_uses_the_tree_count_picked_on_the_inner_block():
     fit = models.fit_regressor("xgb", X, y, times, max_tune_rows=4000, n_jobs=2)
     chosen = [t for t in fit.info["tuning"] if t["max_depth"] == fit.info["max_depth"] and t["min_child_weight"] == fit.info["min_child_weight"]][0]
     assert fit.info["n_estimators"] == max(10, chosen["trees"])
+
+
+def test_the_tuning_scores_come_from_what_the_prepare_callback_returns():
+    """Mutants that call prepare() but throw its output away survived before (review, mutation table): the callback here returns
+    targets with the signal destroyed, so candidates scored on its output must look much worse than candidates scored on the input."""
+    X, y, times = make_xy(n_days=16)
+    destroyed = np.random.default_rng(0).permutation(y)
+    plain = models.fit_regressor("ridge", X, y, times, max_tune_rows=3000)
+    seen = models.fit_regressor("ridge", X, y, times, max_tune_rows=3000, prepare=lambda mask: (X, destroyed))
+    assert min(seen.info["tuning_rmse"].values()) > 2.0 * min(plain.info["tuning_rmse"].values())
+
+
+def test_xgb_and_the_classifiers_also_score_candidates_on_the_prepared_data():
+    X, y, times = make_xy(n_days=16)
+    destroyed = np.random.default_rng(0).permutation(y)
+    plain = models.fit_regressor("xgb", X, y, times, max_tune_rows=3000, n_jobs=2)
+    seen = models.fit_regressor("xgb", X, y, times, max_tune_rows=3000, n_jobs=2, prepare=lambda mask: (X, destroyed))
+    assert min(t["rmse"] for t in seen.info["tuning"]) > 1.5 * min(t["rmse"] for t in plain.info["tuning"])
+    label = (y > np.quantile(y, 0.8)).astype(float)
+    destroyed_label = np.random.default_rng(1).permutation(label)
+    a = models.fit_classifier("logit", X, label, times, max_tune_rows=3000, prepare=lambda mask: (X, label))
+    b = models.fit_classifier("logit", X, label, times, max_tune_rows=3000, prepare=lambda mask: (X, destroyed_label))
+    assert max(a.info["tuning_prauc"].values()) > max(b.info["tuning_prauc"].values()) + 0.2

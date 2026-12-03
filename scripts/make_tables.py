@@ -154,8 +154,8 @@ def e1_tables(all_runs):
     for (h,), items in g.items():
         for spec, f in items:
             rows.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f)})
-            # sensitivity: only minutes where the baseline sees a full H-minute window (at least H minutes after the open)
-            rows_fw.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["mso"] >= h])})
+            # sensitivity: only rows where the baseline really sees H returns (not a rescaled partial window at the open or after a late first trade)
+            rows_fw.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["nret"] == h])})
             # sensitivity D8: strict windows = target windows without a no-trade minute (same target with or without carry-forward)
             rows_strict.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["gap"] == 0.0])})
             # sensitivity D17: the two illiquid assets removed from the scoring (models were still trained with them)

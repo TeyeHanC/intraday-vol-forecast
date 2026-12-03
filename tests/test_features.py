@@ -166,3 +166,29 @@ def test_other_window_configurations_are_causal_too(name):
     h.iloc[k + 1 :, num] *= np.random.default_rng(1).uniform(1.4, 3.0, size=(len(h) - k - 1, len(num)))
     after = features.build_asset_features(h, win=w)
     np.testing.assert_allclose(base.iloc[: k + 1].to_numpy(dtype=float), after.iloc[: k + 1].to_numpy(dtype=float), rtol=1e-5, atol=1e-6, equal_nan=True)
+
+
+def test_out_of_session_rows_carry_no_price_derived_predictors():
+    """Review R21: after the feed ended nothing built from prices may stay finite, trailing windows included."""
+    g = make_grid(4, seed=2, p_missing=0.0)
+    g["in_session"] = True
+    k = 3 * N + 200
+    g.iloc[k + 1:, g.columns.get_loc("in_session")] = False
+    f = features.price_vol(g)
+    out = np.arange(len(g)) > k
+    assert f.loc[out].isna().all().all()
+    assert f.loc[~out].notna().any().any()
+
+
+def test_peer_features_do_not_describe_a_feed_that_has_ended():
+    from intraday import cross_asset
+    grids = {a: make_grid(4, seed=i, p_missing=0.0) for i, a in enumerate("AB")}
+    for g in grids.values():
+        g["in_session"] = True
+    k = 3 * N + 200
+    grids["B"].iloc[k + 1:, grids["B"].columns.get_loc("in_session")] = False
+    own = {a: features.price_vol(g) for a, g in grids.items()}
+    x = cross_asset.cross_asset_features(own)
+    # A's peer is B: after B's feed ended A has no peer value; before that it does
+    assert x["A"].iloc[k + 1:].isna().all().all()
+    assert x["A"].iloc[k - 5 : k].notna().all().all()

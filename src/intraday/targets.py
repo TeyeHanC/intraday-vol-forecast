@@ -84,6 +84,15 @@ def gap_in_window(missing: pd.Series, horizon: int) -> pd.Series:
     return (fwd > 0).astype(float).where(fwd.notna())
 
 
+def past_return_count(r: pd.Series, horizon: int) -> pd.Series:
+    """Number of finite one-minute returns among the last H bars of the same day (bars t-H+1 .. t). Equals H when the
+    historical-volatility baseline really sees a full H-minute window; smaller at the open or for a late first trade.
+    An audit field, never a predictor (review R22)."""
+    day = pd.Series(_day_key(r.index), index=r.index)
+    ok = r.notna().astype(float)
+    return ok.groupby(day).transform(lambda s: s.rolling(horizon, min_periods=1).sum())
+
+
 def build_targets(
     grid: pd.DataFrame,
     horizons=config.HORIZONS,
@@ -115,4 +124,5 @@ def build_targets(
         out[f"rv_{h}"] = rv
         out[f"y_{h}"] = log_rv(rv, eps)
         out[f"gap_{h}"] = gap_in_window(missing, h)
+        out[f"nret_{h}"] = past_return_count(r, h)
     return out

@@ -195,7 +195,7 @@ def fit_regressor(
             best, best_trees = dict(max_depth=top["max_depth"], min_child_weight=top["min_child_weight"]), top["trees"]
             info["tuning"] = trials
             fixed.update(best)
-            n_trees = max(10, best_trees)                    # the count picked on the inner block (review R13)
+            n_trees = max(1, best_trees)                     # the count picked on the inner block, no floor (review R13)
         else:
             n_trees = int((params or {}).get("n_estimators", 200))
             if "max_depth" not in fixed:
@@ -285,7 +285,7 @@ def fit_classifier(
         if tune and itr is not None:
             m = xgb.XGBClassifier(**fixed, n_estimators=XGB_MAX_TREES, early_stopping_rounds=XGB_EARLY_STOP, eval_metric="logloss")
             m.fit(Xi.iloc[itr], yi[itr], eval_set=[(Xi.iloc[ev], yi[ev])], verbose=False)
-            n_trees = max(10, int(m.best_iteration) + 1)
+            n_trees = max(1, int(m.best_iteration) + 1)
         model = xgb.XGBClassifier(**fixed, n_estimators=n_trees)
         model.fit(X, y, verbose=False)
         info["n_estimators"] = n_trees

@@ -63,7 +63,7 @@ def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path =
     p, m = _paths(spec, root)
     p.parent.mkdir(parents=True, exist_ok=True)
     out = preds.copy()
-    for c in ("pred", "base", "y", "rv", "mso", "gap"):
+    for c in ("pred", "base", "y", "rv", "mso", "gap", "nret"):
         if c in out:
             out[c] = out[c].astype("float32")
     out["asset"] = out["asset"].astype("category")

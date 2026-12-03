@@ -31,7 +31,7 @@ VAR_FLOOR = 1e-12     # floor on variances inside QLIKE (a variance of 1e-12 is 
 # ---------------------------------------------------------------------------
 # comparing models: one shared definition of "the same rows" (review R16, R23)
 
-REFERENCE_COLUMNS = ("y", "rv", "base", "mso", "gap", "full")   # must be identical across models on shared rows
+REFERENCE_COLUMNS = ("y", "rv", "base", "mso", "gap", "nret")   # must be identical across models on shared rows
 FINITE_COLUMNS = ("pred", "base", "y", "rv")
 
 

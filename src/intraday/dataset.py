@@ -18,7 +18,7 @@ import pandas as pd
 
 from . import config, cross_asset, features, io, targets, version
 
-TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}", f"gap_{h}")]
+TARGET_COLS = [c for h in config.HORIZONS for c in (f"rv_{h}", f"y_{h}", f"gap_{h}", f"nret_{h}")]
 
 # Feature sets for the ablation experiment E2 (docs/FEATURE_MATRIX.md section B). "ALL" = trade + quote + cross-asset.
 ABLATION_SETS = {

@@ -115,7 +115,7 @@ def test_build_targets_columns():
     price = pd.Series(100 + np.sin(np.arange(60)), index=idx)
     grid = pd.DataFrame({"t_close": price})
     out = targets.build_targets(grid, horizons=(5, 15))
-    assert list(out.columns) == ["ret_1", "rv_5", "y_5", "gap_5", "rv_15", "y_15", "gap_15"]
+    assert list(out.columns) == ["ret_1", "rv_5", "y_5", "gap_5", "nret_5", "rv_15", "y_15", "gap_15", "nret_15"]
     # The target at t uses returns t+1..t+15, so bar 0 is valid (its own return is not used)
     # and only the last 15 bars have no full window.
     assert out["y_15"].notna().sum() == 60 - 15
@@ -147,3 +147,13 @@ def test_gap_flag_marks_target_windows_that_contain_a_no_trade_minute():
     strict = targets.build_targets(pd.DataFrame({"t_close": price}), horizons=(5,), fill_gaps=False)
     both = clean.index.intersection(strict["y_5"].dropna().index)
     np.testing.assert_allclose(clean.loc[both, "y_5"], strict.loc[both, "y_5"])   # no gap in the window: carry or not, same target
+
+
+def test_return_count_audit_field_counts_real_returns_not_clock_minutes():
+    """Review R22: after a late first trade the baseline window holds fewer than H returns even though t >= H minutes."""
+    idx = _day("2021-01-04", 40)
+    price = pd.Series(np.where(np.arange(40) >= 20, 100 + np.arange(40) * 0.01, np.nan), index=idx)      # first trade at bar 20
+    out = targets.build_targets(pd.DataFrame({"t_close": price}), horizons=(5,))
+    n = out["nret_5"]
+    assert n.iloc[:21].eq(0).all()                       # r_20 needs the previous price, so the first return is at bar 21
+    assert n.iloc[21] == 1 and n.iloc[24] == 4 and n.iloc[25] == 5 and n.iloc[35] == 5
