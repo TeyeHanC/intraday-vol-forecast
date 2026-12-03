@@ -18,25 +18,25 @@ def _choice(tmp_path, horizons=(5, 15, 30)):
 
 def test_refuses_without_the_confirmation_flag(tmp_path):
     with pytest.raises(SystemExit, match="confirm-frozen"):
-        rf.check_guard(False, False, _choice(tmp_path), tmp_path / "log.json")
+        rf.check_guard(False, False, _choice(tmp_path), tmp_path / "attempts")
 
 
 def test_refuses_without_a_choice_file(tmp_path):
     with pytest.raises(SystemExit, match="not found"):
-        rf.check_guard(True, False, tmp_path / "missing.json", tmp_path / "log.json")
+        rf.check_guard(True, False, tmp_path / "missing.json", tmp_path / "attempts")
 
 
 def test_refuses_an_incomplete_choice(tmp_path):
     with pytest.raises(SystemExit, match="horizon"):
-        rf.check_guard(True, False, _choice(tmp_path, (5, 15)), tmp_path / "log.json")
+        rf.check_guard(True, False, _choice(tmp_path, (5, 15)), tmp_path / "attempts")
 
 
 def test_refuses_a_second_run_unless_allowed(tmp_path):
-    log = tmp_path / "log.json"
-    log.write_text("[]")
+    attempts = tmp_path / "attempts"
+    rf.reserve_attempt(attempts, {"a": 1})
     with pytest.raises(SystemExit, match="already started"):
-        rf.check_guard(True, False, _choice(tmp_path), log)
-    assert rf.check_guard(True, True, _choice(tmp_path), log)["15"]["model"] == "xgb"
+        rf.check_guard(True, False, _choice(tmp_path), attempts)
+    assert rf.check_guard(True, True, _choice(tmp_path), attempts)["15"]["model"] == "xgb"
 
 
 def test_the_final_test_was_never_run_by_accident():
@@ -44,23 +44,29 @@ def test_the_final_test_was_never_run_by_accident():
     assert not (ROOT / "reports" / "final_choice.json").exists()
 
 
-def test_started_marker_is_created_before_scoring_and_blocks_a_repeat(tmp_path):
-    marker = tmp_path / "final" / "STARTED.json"
-    rf.reserve_attempt(marker, {"15": {"model": "xgb"}})
-    assert marker.exists() and "xgb" in marker.read_text()
-    # a crash after this point leaves the marker, and the guard sees it even though RUN_LOG was never written
+def test_an_attempt_file_exists_before_anything_is_scored_and_blocks_a_repeat(tmp_path):
+    attempts = tmp_path / "final" / "attempts"
+    attempt_id = rf.reserve_attempt(attempts, {"15": {"model": "xgb"}})
+    assert (attempts / f"{attempt_id}.json").exists() and "xgb" in (attempts / f"{attempt_id}.json").read_text()
+    # a crash after this point leaves the file; no completion marker is needed for the guard to see it
     with pytest.raises(SystemExit, match="already started"):
-        rf.check_guard(True, False, _choice(tmp_path), tmp_path / "final" / "RUN_LOG.json", marker)
-    with pytest.raises(SystemExit, match="already exists"):
-        rf.reserve_attempt(marker, {})
+        rf.check_guard(True, False, _choice(tmp_path), attempts)
+    with pytest.raises(SystemExit, match="already holds an attempt"):
+        rf.reserve_attempt(attempts, {})
 
 
-def test_rerun_keeps_the_history_of_markers(tmp_path):
-    marker = tmp_path / "STARTED.json"
-    rf.reserve_attempt(marker, {"a": 1})
-    rf.reserve_attempt(marker, {"a": 2}, allow_rerun=True)
-    old = [p for p in tmp_path.glob("STARTED.*.json")]
-    assert len(old) == 1 and '"a": 1' in old[0].read_text() and '"a": 2' in marker.read_text()
+def test_an_interrupted_explicit_rerun_cannot_reopen_the_one_look_rule(tmp_path):
+    """Review R27: the old design renamed the live marker; a crash between the rename and the new file left nothing, and an ordinary run passed."""
+    attempts = tmp_path / "attempts"
+    first = rf.reserve_attempt(attempts, {"n": 1})
+    second = rf.reserve_attempt(attempts, {"n": 2}, allow_rerun=True)               # an explicit rerun that then crashes
+    assert first != second and len(rf.attempt_files(attempts)) == 2                  # nothing was renamed, both are on record
+    with pytest.raises(SystemExit, match="already started"):
+        rf.check_guard(True, False, _choice(tmp_path), attempts)                    # an ordinary run is still refused
+    # whichever attempt files survive, the guard keeps refusing: remove the newest, the oldest still blocks
+    (attempts / f"{second}.json").unlink()
+    with pytest.raises(SystemExit, match="already started"):
+        rf.check_guard(True, False, _choice(tmp_path), attempts)
 
 
 def test_score_horizon_slices_regression_and_classification_on_a_validation_style_fold():
@@ -121,14 +127,28 @@ def _full_choice(**over):
 def test_an_empty_or_invalid_frozen_choice_is_refused_before_anything_is_reserved(tmp_path):
     """Review R20: {} for every horizon used to pass the guard and could spend the one-look marker."""
     p = tmp_path / "final_choice.json"
+    attempts = tmp_path / "attempts"
     for bad in ({str(h): {} for h in (5, 15, 30)}, _full_choice(model="gbm"), _full_choice(pipeline="stacked"), _full_choice(feature_set="W_tiny"),
                 _full_choice(clf={"model": "xgb"})):
         p.write_text(json.dumps(bad))
         with pytest.raises(SystemExit, match="not valid"):
-            rf.check_guard(True, False, p, tmp_path / "log.json", tmp_path / "started.json")
-    assert not (tmp_path / "started.json").exists()
+            rf.check_guard(True, False, p, attempts)
+    assert not attempts.exists()
     p.write_text(json.dumps(_full_choice(clf={"model": "logit", "pipeline": "pooled"}, feature_set="W_long")))
-    assert rf.check_guard(True, False, p, tmp_path / "log.json", tmp_path / "started.json")["15"]["feature_set"] == "W_long"
+    assert rf.check_guard(True, False, p, attempts)["15"]["feature_set"] == "W_long"
+
+
+def test_the_schema_is_closed_unknown_fields_are_errors(tmp_path):
+    """Review R31: a bare 'window' field used to be accepted and silently resolved to the base window."""
+    p = tmp_path / "final_choice.json"
+    for bad in (_full_choice(window="short"), _full_choice(note="x"), _full_choice(clf={"model": "xgb", "pipeline": "pooled", "feature_set": "T"}),
+                {**_full_choice(), "7": {"model": "xgb", "pipeline": "pooled"}}):
+        p.write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match="not valid"):
+            rf.check_guard(True, False, p, tmp_path / "attempts")
+    p.write_text(json.dumps([1, 2]))
+    with pytest.raises(SystemExit):
+        rf.check_guard(True, False, p, tmp_path / "attempts")
 
 
 def test_a_frozen_window_choice_selects_its_own_data_set():
@@ -136,10 +156,8 @@ def test_a_frozen_window_choice_selects_its_own_data_set():
     assert rf.window_of({"feature_set": "ALL"}) == "base" and rf.window_of({}) == "base"
 
 
-def test_explicit_reruns_never_overwrite_an_earlier_marker(tmp_path):
-    marker = tmp_path / "STARTED.json"
-    for i in range(4):
-        rf.reserve_attempt(marker, {"attempt": i}, allow_rerun=True)               # same second, same microsecond window
-    archived = sorted(tmp_path.glob("STARTED.*.json"))
-    assert len(archived) == 3 and len({a.name for a in archived}) == 3
-    assert '"attempt": 3' in marker.read_text()
+def test_many_rapid_attempts_get_distinct_ledger_files(tmp_path):
+    attempts = tmp_path / "attempts"
+    ids = [rf.reserve_attempt(attempts, {"i": i}, allow_rerun=True) for i in range(5)]
+    assert len(set(ids)) == 5 and len(rf.attempt_files(attempts)) == 5
+    assert sorted(i for i in ids) == [p.stem for p in rf.attempt_files(attempts)]

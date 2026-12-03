@@ -7,10 +7,13 @@ The project description requires the July test set to stay untouched until all m
   * refuses to run without --confirm-frozen;
   * reads the chosen model and pipeline per horizon from reports/final_choice.json (written by the team after
     reading the validation results, not by this script), for example
-        {"5": {"model": "xgb", "pipeline": "pooled_ids", "clf": {"model": "xgb", "pipeline": "pooled_ids"}}, "15": {...}, "30": {...}}
+        {"5": {"model": "xgb", "pipeline": "pooled_ids", "feature_set": "ALL", "clf": {"model": "logit", "pipeline": "pooled_ids"}}, "15": {...}, "30": {...}}
     The optional "clf" entry scores the top-decile classifier too; every score is also sliced by asset, time of day and regime.
-  * refuses to run a second time unless --allow-rerun is given, and records every run in
-    reports/results/final/RUN_LOG.json with the time and the git commit, so a second look at the test set is visible.
+  * keeps an append-only ledger: every attempt creates its own exclusive file reports/results/final/attempts/<id>.json BEFORE July is
+    read and writes its outputs to reports/results/final/<id>/ (a COMPLETE.json there marks a finished attempt). Nothing is renamed or
+    overwritten. The guard refuses whenever any attempt file exists, finished or not, unless --allow-rerun is given.
+  * accepts only the fields shown above (unknown fields are errors); the rolling-window variant of a choice is written through feature_set
+    ("W_short" or "W_long"), and a classifier entry uses the same feature set as its regression entry.
 The historical-volatility baseline is always scored too. Models are fit and tuned on the January-June rows only.
 """
 
@@ -29,8 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 ROOT = Path(__file__).resolve().parents[1]
 CHOICE = ROOT / "reports" / "final_choice.json"
 OUT = ROOT / "reports" / "results" / "final"
-LOG = OUT / "RUN_LOG.json"
-STARTED = OUT / "STARTED.json"
+ATTEMPTS = OUT / "attempts"
 
 
 REG_MODELS = ("ridge", "lasso", "xgb")
@@ -42,11 +44,17 @@ FEATURE_SETS = ("ALL", "T", "TQ", "W_short", "W_long")
 def validate_frozen_choices(choice: dict) -> dict:
     """Refuse an incomplete or invalid frozen choice BEFORE the one-look marker is created or any July data is read (review R20)."""
     problems = []
+    if not isinstance(choice, dict):
+        raise SystemExit("Refusing to run: the frozen choice must be a JSON object keyed by horizon.")
+    if set(choice) - {"5", "15", "30"}:
+        problems.append(f"unknown top-level fields: {sorted(set(choice) - {'5', '15', '30'})}")
     for h in ("5", "15", "30"):
         c = choice.get(h)
         if not isinstance(c, dict):
             problems.append(f"horizon {h}: missing")
             continue
+        if set(c) - {"model", "pipeline", "feature_set", "clf"}:
+            problems.append(f"horizon {h}: unknown fields {sorted(set(c) - {'model', 'pipeline', 'feature_set', 'clf'})} (the window is part of feature_set)")
         if c.get("model") not in REG_MODELS:
             problems.append(f"horizon {h}: model must be one of {REG_MODELS}, got {c.get('model')!r}")
         if c.get("pipeline") not in PIPELINES:
@@ -57,6 +65,8 @@ def validate_frozen_choices(choice: dict) -> dict:
             k = c["clf"]
             if not isinstance(k, dict) or k.get("model") not in CLF_MODELS or k.get("pipeline") not in PIPELINES:
                 problems.append(f"horizon {h}: clf needs a model in {CLF_MODELS} and a pipeline in {PIPELINES}")
+            elif set(k) - {"model", "pipeline"}:
+                problems.append(f"horizon {h}: unknown clf fields {sorted(set(k) - {'model', 'pipeline'})} (it uses the feature set of its regression entry)")
     if problems:
         raise SystemExit("Refusing to run: the frozen choice is not valid:\n  " + "\n  ".join(problems))
     return choice
@@ -68,34 +78,40 @@ def window_of(c: dict) -> str:
     return fs[2:] if fs.startswith("W_") else "base"
 
 
-def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHOICE, log_path: Path = LOG, started_path: Path | None = None) -> dict:
-    """Return the chosen settings, or exit with a message if the run is not allowed."""
+def attempt_files(attempts_dir: Path) -> list[Path]:
+    return sorted(Path(attempts_dir).glob("*.json")) if Path(attempts_dir).exists() else []
+
+
+def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHOICE, attempts_dir: Path = ATTEMPTS) -> dict:
+    """Return the chosen settings, or exit with a message if the run is not allowed. Nothing is reserved or read here."""
     if not confirm_frozen:
         raise SystemExit("Refusing to run: pass --confirm-frozen once every modelling choice is final (the July test set may be used once).")
     if not choice_path.exists():
         raise SystemExit(f"Refusing to run: {choice_path} not found. Write the chosen model and pipeline per horizon first.")
     choice = json.loads(choice_path.read_text())
-    missing = [str(h) for h in (5, 15, 30) if str(h) not in choice]
-    if missing:
-        raise SystemExit(f"Refusing to run: {choice_path} has no entry for horizon(s) {', '.join(missing)}.")
+    if isinstance(choice, dict):
+        missing = [str(h) for h in (5, 15, 30) if str(h) not in choice]
+        if missing:
+            raise SystemExit(f"Refusing to run: {choice_path} has no entry for horizon(s) {', '.join(missing)}.")
     validate_frozen_choices(choice)
-    started = started_path if started_path is not None else log_path.with_name("STARTED.json")
-    if (log_path.exists() or started.exists()) and not allow_rerun:
-        raise SystemExit(f"Refusing to run: the final test was already started or run (see {started} and {log_path}). Pass --allow-rerun only if the team accepts a second look.")
+    done = attempt_files(attempts_dir)
+    if done and not allow_rerun:
+        raise SystemExit(f"Refusing to run: the final test was already started ({len(done)} attempt(s) in {attempts_dir}, finished or not). "
+                         "Pass --allow-rerun only if the team accepts another look.")
     return choice
 
 
-def reserve_attempt(started_path: Path, choice: dict, allow_rerun: bool = False) -> None:
-    """Create the STARTED marker BEFORE any July data is read, by exclusive creation: a crash after this point still
-    leaves the marker, so an interrupted attempt cannot be silently repeated (review R12). With --allow-rerun an old
-    marker is renamed, never deleted, so the history of looks at the test set stays visible."""
-    started_path.parent.mkdir(parents=True, exist_ok=True)
-    if started_path.exists():
-        if not allow_rerun:
-            raise SystemExit(f"Refusing to run: {started_path} already exists.")
-        started_path.rename(started_path.with_name(f"STARTED.{dt.datetime.now():%Y%m%dT%H%M%S%f}.{uuid.uuid4().hex[:8]}.json"))   # unique: no attempt is overwritten
-    with open(started_path, "x") as f:
-        f.write(json.dumps({"time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice}, indent=2))
+def reserve_attempt(attempts_dir: Path, choice: dict, allow_rerun: bool = False) -> str:
+    """Create this attempt's exclusive ledger file BEFORE any July data is read and return its id. Files are never renamed or
+    overwritten, so an interrupted attempt stays on record and the guard keeps refusing an ordinary run (review R12, R27)."""
+    attempts_dir = Path(attempts_dir)
+    attempts_dir.mkdir(parents=True, exist_ok=True)
+    if attempt_files(attempts_dir) and not allow_rerun:
+        raise SystemExit(f"Refusing to run: {attempts_dir} already holds an attempt.")
+    attempt_id = f"{dt.datetime.now():%Y%m%dT%H%M%S%f}_{uuid.uuid4().hex[:8]}"
+    with open(attempts_dir / f"{attempt_id}.json", "x") as f:
+        f.write(json.dumps({"id": attempt_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice, "allow_rerun": allow_rerun}, indent=2))
+    return attempt_id
 
 
 def score_horizon(long, fold, h: int, c: dict, gap: int | None = None):
@@ -147,7 +163,8 @@ def main(argv=None) -> None:
     ap.add_argument("--allow-rerun", action="store_true")
     a = ap.parse_args(argv)
     choice = check_guard(a.confirm_frozen, a.allow_rerun)
-    reserve_attempt(STARTED, choice, a.allow_rerun)
+    attempt_id = reserve_attempt(ATTEMPTS, choice, a.allow_rerun)
+    out = OUT / attempt_id
 
     import pandas as pd
 
@@ -157,7 +174,7 @@ def main(argv=None) -> None:
     longs = {}                                               # the only place July is loaded; one frame per frozen window configuration
     for w in sorted({window_of(choice[str(h)]) for h in config.HORIZONS}):
         longs[w] = dataset.stack(dataset.attach_cross(dataset.load_own(stage="final", window=w)))
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     rows, all_slices = [], {}
     for h in config.HORIZONS:
         r, sl, frames, infos = score_horizon(longs[window_of(choice[str(h)])], fold, h, choice[str(h)])
@@ -165,16 +182,14 @@ def main(argv=None) -> None:
         for key, df in sl.items():
             all_slices.setdefault(key[0] + "_" + key[1], []).append(df)
         for name, f in frames.items():
-            f.to_parquet(OUT / f"final_{name}.parquet")
+            f.to_parquet(out / f"final_{name}.parquet")
         for name, i in infos.items():
-            (OUT / f"final_fits_{name}.json").write_text(json.dumps(i, default=float))
-    pd.DataFrame(rows).to_csv(OUT / "final_metrics.csv", index=False)
+            (out / f"final_fits_{name}.json").write_text(json.dumps(i, default=float))
+    pd.DataFrame(rows).to_csv(out / "final_metrics.csv", index=False)
     for name, parts in all_slices.items():
-        pd.concat(parts).to_csv(OUT / f"final_slices_{name}.csv", index=False)
+        pd.concat(parts).to_csv(out / f"final_slices_{name}.csv", index=False)
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    runs_so_far = json.loads(LOG.read_text()) if LOG.exists() else []
-    runs_so_far.append({"time": dt.datetime.now().isoformat(timespec="seconds"), "commit": commit, "choice": choice})
-    LOG.write_text(json.dumps(runs_so_far, indent=2))
+    (out / "COMPLETE.json").write_text(json.dumps({"id": attempt_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "commit": commit, "choice": choice}, indent=2))
     print(pd.DataFrame(rows).round(4).to_string())
 
 
