@@ -51,7 +51,7 @@ def test_an_attempt_file_exists_before_anything_is_scored_and_blocks_a_repeat(tm
     # a crash after this point leaves the file; no completion marker is needed for the guard to see it
     with pytest.raises(SystemExit, match="already started"):
         rf.check_guard(True, False, _choice(tmp_path), attempts)
-    with pytest.raises(SystemExit, match="already holds an attempt"):
+    with pytest.raises(SystemExit, match="first attempt"):
         rf.reserve_attempt(attempts, {})
 
 
@@ -161,3 +161,35 @@ def test_many_rapid_attempts_get_distinct_ledger_files(tmp_path):
     ids = [rf.reserve_attempt(attempts, {"i": i}, allow_rerun=True) for i in range(5)]
     assert len(set(ids)) == 5 and len(rf.attempt_files(attempts)) == 5
     assert sorted(i for i in ids) == [p.stem for p in rf.attempt_files(attempts)]
+
+
+def test_two_simultaneous_ordinary_runs_cannot_both_be_approved(tmp_path):
+    """Audit: two ordinary reservations that both saw an empty directory were both approved, although each file was created exclusively."""
+    import threading
+
+    attempts = tmp_path / "attempts"
+    n = 8
+    gate = threading.Barrier(n)
+    results = []
+
+    def go(i):
+        gate.wait()                                         # all callers start at the same instant
+        try:
+            results.append(("ok", rf.reserve_attempt(attempts, {"who": i})))
+        except SystemExit:
+            results.append(("refused", None))
+
+    threads = [threading.Thread(target=go, args=(i,)) for i in range(n)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert [r[0] for r in results].count("ok") == 1 and [r[0] for r in results].count("refused") == n - 1
+    assert len(rf.attempt_files(attempts)) == 1
+
+
+def test_the_first_approval_has_a_fixed_name_and_later_attempts_need_the_explicit_flag(tmp_path):
+    attempts = tmp_path / "attempts"
+    assert rf.reserve_attempt(attempts, {}) == rf.FIRST_ATTEMPT
+    with pytest.raises(SystemExit, match="first attempt"):
+        rf.reserve_attempt(attempts, {})
+    extra = rf.reserve_attempt(attempts, {}, allow_rerun=True)
+    assert extra != rf.FIRST_ATTEMPT and len(rf.attempt_files(attempts)) == 2

@@ -28,13 +28,16 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | INV5 只看一次 | 最终测试只看一次：先冻结并校验选择，每次尝试都有记录，普通重跑会被拒绝 |
 | INV6 结果与代码和数据对应 | 已保存的结果只有在由当前代码、库版本和原始文件生成、且文件完整时才会被复用 |
 | INV7 按时间顺序验证 | 不随机划分；训练必须至少在验证开始前 H 分钟结束 |
+| INV8 评分月份不能改变训练 | 评分月份是否存在，不能改变任何训练行：最终数据集的训练行必须和开发数据集完全一致 |
+
+独立审计另外提出了 INV9 到 INV14（日历与时区、覆盖与标签有效性、单位与有效值、完整比较合同、原子的一次访问、可追溯的发布）。其中一次访问的原子性已经强制（并入 INV5），其余在英文版的 A0b 里列为“已提议”并标明状态。
 
 ## A. 功能矩阵
 
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 60 项，已完成 56 项，进行中 4 项，未开始 0 项。
+进度：共 64 项，已完成 61 项，进行中 3 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -97,7 +100,11 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F57 | 最终运行的准备：在 6 月开发期数据上演练最终评分路径、冻结选择的建议，以及给独立执行者（Codex）的提示词 | 6 | `docs/CODEX_FINAL_RUN_PROMPT.md`, `scripts/run_final.py` |  | final July test | Claude | 进行中 |  |
 | F58 | 大规模运行前的预检关口：由独立执行者先复查测试、冒烟运行、最终路径的演练和运行身份，再开始大规模执行；修复的流程是定位、更新功能矩阵、修改、重跑 | 6 | `CONTRIBUTING.md`, `scripts/rehearse_final.py`, `docs/CODEX_FIX_AND_RERUN_PROMPT.md` |  | process | Claude | 已完成（待复核） | commit tagged `[F58]` |
 | F59 | 功能矩阵里的不变量表（A0），以及一个测试保证每条不变量都由真实存在的测试来强制；新增功能在开发之前必须先写明它受哪些不变量约束 | process | `docs/FEATURE_MATRIX.md`, `tests/test_invariants.py`, `CONTRIBUTING.md` | `test_invariants` | process | Claude | 已完成（待复核） | commit tagged `[F59]` |
-| F60 | 冻结功能矩阵之前，由独立读者通读整个 PDF 和 17 个数据文件（涉及统计只用 2021-07-01 之前的数据），列出要求、缺失的不变量和没有证据的数据假设 | process | `docs/CODEX_SPEC_AND_DATA_AUDIT_PROMPT.md` |  | process, I7 | Claude | 进行中 |  |
+| F60 | 冻结功能矩阵之前，由独立读者通读整个 PDF 和 17 个数据文件（涉及统计只用 2021-07-01 之前的数据），列出要求、缺失的不变量和没有证据的数据假设 | process | `docs/CODEX_SPEC_AND_DATA_AUDIT_PROMPT.md` |  | process, I7 | Claude | 已完成（待复核） | commit tagged `[F60]` |
+| F61 | 最终数据集的训练行必须和开发数据集完全一致（特征和目标），评分月份是否存在不能改变任何训练标签；最终脚本里检查，并在开发期数据上用更早的伪截止日演练 | 6 | `guards.assert_training_rows_unchanged`, `run_final.py`, `rehearse_final.py` | `test_guards` | audit I-a (INV8) | Claude | 已完成（待复核） | commit tagged `[F61]` |
+| F62 | 最终测试第一次批准的原子性：只有一个调用者能创建的独占文件，所以两个同时发起的普通运行不可能都被批准 | 6 | `run_final.reserve_attempt` | `test_run_final` | audit I-b (INV5) | Claude | 已完成（待复核） | commit tagged `[F62]` |
+| F63 | 数据覆盖诊断：对照 NYSE 日历的整日缺档，以及多只资产同时缺的分钟；更正问题矩阵和报告里的数据事实 | 3 | `scripts/profile_data.py`, `docs/DATA_PROFILE.md`, `docs/QUESTIONS.md` |  | audit II | Claude | 已完成（待复核） | commit tagged `[F63]` |
+| F64 | run_all.sh 里加入预检步骤；审计提出的不变量列入 A0b 并标明状态；暴露说明里限定措辞；对审计的回应 | process | `scripts/run_all.sh`, `docs/FEATURE_MATRIX.md`, `docs/reviews/response_audit_2026-12-03.md` | `test_invariants` | audit III | Claude | 已完成（待复核） | commit tagged `[F64]` |
 
 ---
 

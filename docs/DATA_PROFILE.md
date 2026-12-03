@@ -33,3 +33,38 @@ that fill;
 after the last observed trade bar of the file.
 
 Summary: first trade date range 2021-01-04 to 2021-04-14; last trade date range 2021-06-30 to 2021-06-30; All numbers use bars before 2021-07-01 only (development stage).
+
+
+## Whole trading days against the NYSE calendar
+
+Expected days are the weekdays from the asset's first day to 2021-06-30 minus the NYSE holidays 01/18, 02/15, 04/02 and 05/31 (no half days in the period). Bars before 2021-07-01 only.
+
+| asset | days with RTH trades | expected days | missing whole days | days with trades that are not trading days |
+|---|---|---|---|---|
+| ABR | 105 | 105 | none | none |
+| AMZN | 124 | 124 | none | none |
+| ASML | 105 | 105 | none | none |
+| BA | 117 | 119 | 06/03, 06/04 | none |
+| COIN | 55 | 55 | none | none |
+| GS | 117 | 119 | 06/03, 06/04 | none |
+| NET | 124 | 124 | none | none |
+| NFLX | 105 | 105 | none | none |
+| NIO | 119 | 119 | none | none |
+| NKE | 119 | 119 | none | none |
+| NVDA | 124 | 124 | none | none |
+| TGP | 105 | 105 | none | none |
+| TSLA | 124 | 124 | none | none |
+| UAL | 117 | 119 | 06/03, 06/04 | none |
+| UBS | 105 | 105 | none | none |
+| USX | 124 | 124 | none | none |
+| ZNGA | 119 | 119 | none | none |
+
+## Minutes in which at least 5 assets miss trade, bid and ask at once
+
+5 minutes on 1 day(s); the number of assets missing at once is at most 9.
+
+| date | minutes | first minute | last minute |
+|---|---|---|---|
+| 2021-05-05 | 5 | 11:27 | 11:31 |
+
+A missing minute in all three blocks of several assets is more likely an upstream export or feed gap than many quiet minutes; the project treats it like any missing trade minute (carry-forward of the last price, documented in QUESTIONS D8 and I8).

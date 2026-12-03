@@ -13,7 +13,7 @@ TEST_SOURCE = "\n".join(p.read_text() for p in sorted((ROOT / "tests").glob("tes
 
 def invariant_rows():
     start = MATRIX.index("## A0. Invariants")
-    end = MATRIX.index("## A. Capability matrix")
+    end = MATRIX.index("### A0b")                 # the proposed (not yet enforced) invariants are a separate table
     rows = []
     for line in MATRIX[start:end].splitlines():
         if line.startswith("| INV"):

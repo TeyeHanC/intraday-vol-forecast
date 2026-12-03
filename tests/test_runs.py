@@ -48,3 +48,18 @@ def test_window_experiment_runs_only_for_horizon_15_with_two_alternative_window_
     assert {rx.window_of(s) for s in specs} == {"short", "long"}
     e1 = rx.make_specs(["e1"], [15], ["fold1"])
     assert {rx.window_of(s) for s in e1} == {"base"}
+
+
+def test_preflight_reports_the_plan_and_counts_stale_runs(tmp_path):
+    import preflight
+
+    planned, current, todo = preflight.plan_status(tmp_path)
+    assert len(planned) == 222 and current == [] and len(todo) == 222               # nothing saved: everything has to run
+    spec = planned[0]
+    idx = pd.date_range("2021-03-01 09:30", periods=3, freq="1min", tz=config.TIMEZONE)
+    preds = pd.DataFrame({"asset": list("AAA"), "pred": 1.0, "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01, "gap": 0.0, "nret": 15.0}, index=idx)
+    runs.save(spec, preds, [], 1.0, tmp_path)                                         # made by the current code
+    planned2, current2, todo2 = preflight.plan_status(tmp_path)
+    assert current2 == [spec] and len(todo2) == 221
+    runs.save(planned[1], preds, [], 1.0, tmp_path, run_version="older code")         # made by other code: counted as to run
+    assert len(preflight.plan_status(tmp_path)[2]) == 221

@@ -101,16 +101,28 @@ def check_guard(confirm_frozen: bool, allow_rerun: bool, choice_path: Path = CHO
     return choice
 
 
+FIRST_ATTEMPT = "attempt_000_first"
+
+
 def reserve_attempt(attempts_dir: Path, choice: dict, allow_rerun: bool = False) -> str:
-    """Create this attempt's exclusive ledger file BEFORE any July data is read and return its id. Files are never renamed or
-    overwritten, so an interrupted attempt stays on record and the guard keeps refusing an ordinary run (review R12, R27)."""
+    """Create this attempt's exclusive ledger file BEFORE any July data is read and return its id.
+
+    The first approval is a single exclusive file that only one caller can create (``open(..., "x")`` is atomic), so two simultaneous ordinary runs cannot both be
+    approved (audit finding; invariant INV5). Later attempts need ``allow_rerun`` and get unique names. Files are never renamed or overwritten, so an interrupted
+    attempt stays on record and the guard keeps refusing an ordinary run (review R12, R27)."""
     attempts_dir = Path(attempts_dir)
     attempts_dir.mkdir(parents=True, exist_ok=True)
-    if attempt_files(attempts_dir) and not allow_rerun:
-        raise SystemExit(f"Refusing to run: {attempts_dir} already holds an attempt.")
+    record = {"time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice, "allow_rerun": allow_rerun}
+    try:
+        with open(attempts_dir / f"{FIRST_ATTEMPT}.json", "x") as f:
+            f.write(json.dumps({"id": FIRST_ATTEMPT, **record}, indent=2))
+        return FIRST_ATTEMPT
+    except FileExistsError:
+        if not allow_rerun:
+            raise SystemExit(f"Refusing to run: {attempts_dir} already holds the first attempt. Pass --allow-rerun only if the team accepts another look.")
     attempt_id = f"{dt.datetime.now():%Y%m%dT%H%M%S%f}_{uuid.uuid4().hex[:8]}"
     with open(attempts_dir / f"{attempt_id}.json", "x") as f:
-        f.write(json.dumps({"id": attempt_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "choice": choice, "allow_rerun": allow_rerun}, indent=2))
+        f.write(json.dumps({"id": attempt_id, **record}, indent=2))
     return attempt_id
 
 
@@ -171,9 +183,15 @@ def main(argv=None) -> None:
     from intraday import config, dataset, validation
 
     fold = validation.final_fold(config.DATA_YEAR)
+    from intraday import guards
+
     longs = {}                                               # the only place July is loaded; one frame per frozen window configuration
+    cutoff = pd.Timestamp(config.DEVELOPMENT_END, tz=config.TIMEZONE)
     for w in sorted({window_of(choice[str(h)]) for h in config.HORIZONS}):
-        longs[w] = dataset.stack(dataset.attach_cross(dataset.load_own(stage="final", window=w)))
+        final_frames = dataset.attach_cross(dataset.load_own(stage="final", window=w))
+        dev_frames = dataset.attach_cross(dataset.load_own(stage="dev", window=w))
+        guards.assert_training_rows_unchanged(final_frames, dev_frames, cutoff)       # the scoring month must not change any training row (INV8)
+        longs[w] = dataset.stack(final_frames)
     out.mkdir(parents=True, exist_ok=True)
     rows, all_slices = [], {}
     for h in config.HORIZONS:

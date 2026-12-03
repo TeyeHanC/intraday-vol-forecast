@@ -10,6 +10,7 @@ PY=.venv/bin/python
 $PY -m pytest -q                            # tests, incl. leakage checks
 $PY scripts/profile_data.py                 # docs/DATA_PROFILE.md
 $PY scripts/build_dataset.py                # data/processed/, docs/DATASET_PROFILE.md
+$PY scripts/preflight.py                     # GO / NO-GO before the large run: identity, smoke run, rehearsal of the final path (about 10 minutes)
 $PY scripts/run_experiments.py              # validation runs (resumable; about 1-2 hours on 8 cores)
 $PY scripts/run_sweeps.py                   # RQ7 sensitivity sweeps
 $PY scripts/make_tables.py                  # tables, figures, reports/results/summary.md

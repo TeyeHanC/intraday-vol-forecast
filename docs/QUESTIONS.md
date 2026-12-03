@@ -87,17 +87,17 @@ Checked means we actually looked at the file, not that the description says so.
 
 | ID | Check | Finding so far | Status |
 |----|-------|----------------|--------|
-| X1 | Date range per asset | All 17 checked (first on all dates, since the review R3 on bars before July only; see I7). Three batches start on 1/4 (AMZN, NET, NVDA, TSLA, USX), 1/11 (BA, GS, NIO, NKE, UAL, ZNGA) and 2/1 (ABR, ASML, NFLX, TGP, UBS); COIN starts 4/14 13:25 (its listing day). Last trade date runs from 7/13 to 8/13. July test set is 8 to 21 days per asset. The last day of some files is cut before 16:00 (TSLA 7/13 ends 15:49) | DONE (raises D16, I6) |
-| X2 | Timestamp format | TSLA uses `1/4/21 9:30`; NIO uses `2021-01-11 09:30:00`. The parser accepts both; all 17 files parse with no unparsed rows | DONE |
+| X1 | Date range per asset | All 17 checked (first on all dates, since the review R3 on bars before July only; see I7). Three batches start on 1/4 (AMZN, NET, NVDA, TSLA, USX), 1/11 (BA, GS, NIO, NKE, UAL, ZNGA) and 2/1 (ABR, ASML, NFLX, TGP, UBS); COIN starts 4/14 13:25 (its listing day). Last trade date runs from 7/13 to 8/13. July test set is 8 to 21 days per asset. The last day of some files is cut before 16:00 (TSLA 7/13 ends 15:49). **Whole trading days are missing for BA, GS and UAL on 6/3 and 6/4** (all three blocks; other assets trade those days, so it is a coverage gap, not a market closure); no other asset misses a whole day (independent audit and `docs/DATA_PROFILE.md`, calendar check, F63) | DONE (raises D16, I6, I8) |
+| X2 | Timestamp format | TSLA uses `1/4/21 9:30`; NIO uses `2021-01-11 09:30:00`. The parser accepts both; every dated record of all 17 files parses (some files, for example AMZN, NFLX and NKE, have undated text lines before the first dated record of a block, which are ignored) | DONE |
 | X3 | Time zone | Consistent with US Eastern: trade blocks start at 09:30 for 15 of 17 assets (NFLX 09:31, COIN 13:25 on its listing day), bid/ask start near 04:00. The files do not say it, so keep as an assumption | DONE (assumption) |
 | X4 | File layout | Rows 1–4 are headers (`BarTp,Trade`, blank, asset name, column names). Trade block is columns 0–7, bid block 9–16, ask block 18–25, each with Dates, Open, Close, High, Low, Value, Volume, Number Ticks. NIO's header row says `Unnamed: n`, so do not rely on header names | WIP |
 | X5 | Row counts | TSLA: trade 51,625, bid 121,213, ask 120,955 rows. Matches the description (about 51,625 and 121,000) | DONE for TSLA |
 | X6 | Bid and ask extended hours | Bid/ask run to 16:01+ and, for NIO, until 19:59; trade blocks also have a few bars after 16:00. The grid keeps 09:30–15:59 only | DONE |
-| X7 | Bid > ask violations | Bid close above ask close in 0.0000 of RTH minutes for 16 assets and 0.004% for NIO. Not systematic. Pre-market quotes look noisy (first TSLA bid row: open 450, close 709) but they are outside RTH | DONE |
+| X7 | Bid > ask violations | Bid close above ask close in 0 of the matched RTH minutes for 16 assets and in 2 of 46,405 (about 0.0043%; 3/25 09:58 and 3/31 15:54) for NIO. Not systematic. Pre-market quotes look noisy (first TSLA bid row: open 450, close 709) but they are outside RTH | DONE |
 | X8 | Duplicate timestamps | None in any block of any asset | DONE |
-| X9 | Missing minutes within RTH | Very uneven. Under 1% for 12 assets; ABR 7%, UBS 6%, ASML 12%, USX 46%, TGP 62% (bars before July). Also 0 to 48% of RTH minutes have no bid or ask (TGP 48%, USX 31%). See D8 and D17 | DONE (raises D8, D17) |
+| X9 | Missing minutes within RTH | Very uneven. Under 1% for 11 assets (COIN is 1.2%, 250 of 21,450 minutes); ABR 7%, UBS 6%, ASML 12%, USX 46%, TGP 62% (bars before July). Also 0 to 50% of RTH minutes have no bid or ask (TGP: no ask in 49.8%, USX 31%). On 5/5 11:27-11:31 nine assets miss trade, bid and ask at once, which looks like an upstream gap (data profile, section on shared gaps). See D8, D17 and I8 | DONE (raises D8, D17, I8) |
 | X10 | Meaning of Value for bid and ask blocks | Not clear (price times size?). Only matters if we use it as a feature | OPEN |
-| X11 | Zero-volume trade bars | None in any asset (a bar exists only if there was a trade) | DONE |
+| X11 | Zero-volume trade bars | None in regular hours for any asset (a bar exists only if there was a trade). Zero-volume bars do exist outside regular hours (2,953 in the development period, all at 16:00 or later), so state this as a regular-hours fact | DONE |
 
 ---
 

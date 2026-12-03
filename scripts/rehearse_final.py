@@ -29,6 +29,14 @@ assert fold.val_end <= pd.Timestamp(config.DEVELOPMENT_END, tz=config.TIMEZONE)
 long = dataset.stack(dataset.attach_cross(dataset.load_own(stage="dev")))
 assert long.index.max() < pd.Timestamp(config.DEVELOPMENT_END, tz=config.TIMEZONE), "development data must end before July"
 print("dev data ends", long.index.max(), flush=True)
+
+# INV8 on real data without touching July: use 2021-06-16 as a pseudo-cutoff. Appending the last two weeks of June to the loaded files must not change any earlier row,
+# exactly the property run_final checks (final frames against development frames) when July is appended.
+from intraday import guards, io
+pseudo = "2021-06-16"
+early = {a: dataset.build_own_from_grid(io.load_asset(a, end_before=pseudo)[0]) for a in config.ASSETS}
+guards.assert_training_rows_unchanged(dataset.attach_cross(dataset.load_own(stage="dev")), dataset.attach_cross(early), pseudo)
+print(f"INV8 check on development data: rows before {pseudo} are identical with and without the later two weeks of June", flush=True)
 for h in config.HORIZONS:
     t = time.time()
     choice = full[str(h)]
