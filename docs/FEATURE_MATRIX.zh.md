@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 35 项，已完成 19 项，进行中 4 项，未开始 12 项。
+进度：共 35 项，已完成 23 项，进行中 0 项，未开始 12 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -40,10 +40,10 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 | Claude | 已完成（待复核） | commit tagged `[F15]` |
 | F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all | Claude | 已完成（待复核） | commit tagged `[F16]` |
 | F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `test_features.py`, `test_cross_asset.py`, `test_dataset.py` | itself | all | Claude | 已完成（待复核） | commit tagged `[F17]` |
-| F18 | 历史波动率基线 | 5 | `models.HistoricalVol` |  | RQ1 | Claude | 进行中 |  |
-| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 进行中 |  |
-| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 进行中 |  |
-| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 进行中 |  |
+| F18 | 历史波动率基线 | 5 | `models.HistoricalVol` |  | RQ1 | Claude | 已完成（待复核） | commit tagged `[F18]` |
+| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F19]` |
+| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F20]` |
+| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F21]` |
 | F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 |  | 未开始 |  |
 | F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 |  | 未开始 |  |
 | F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 |  | 未开始 |  |
