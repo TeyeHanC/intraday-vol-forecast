@@ -1,0 +1,86 @@
+# Goals and status / 目标与进度
+
+Keep this file current. When a goal or date changes, edit the row and add a line to the
+update log at the bottom in the same commit.
+
+## Main goal
+
+Deliver a report and all code for the Intraday Volatility project that answers the four
+research questions in [QUESTIONS.md](QUESTIONS.md) (RQ1–RQ4) and satisfies every item in the
+project description, then defend it in the 30-minute project review (12/8–12/11, slot not yet
+announced).
+
+Hard date to plan against: **report and code ready by 12/7**, because the upload must be
+done before the review and the upload deadline has not been announced (QUESTIONS I1).
+Last updated: 2026-12-02.
+
+## Milestones
+
+| # | Milestone | Target date | Owner | Status |
+|---|-----------|-------------|-------|--------|
+| M0 | Repo, config, environment, question matrix | 12/2 | | DONE |
+| M1 | Parse all 17 CSVs, merge trade/bid/ask, restrict to regular trading hours, data profile | 12/3 | | OPEN |
+| M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | OPEN |
+| M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | | OPEN |
+| M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | | OPEN |
+| M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | | OPEN |
+| M6 | Report draft with tables, figures, concept explanations | 12/6 | | OPEN |
+| M7 | Final run on the untouched July test set, freeze results | 12/7 | | OPEN |
+| M8 | Clean repo, README run instructions, upload, rehearse the review | 12/7 | | OPEN |
+
+## Requirement tracker
+
+Every item of the project description, mapped to where it will live in the code. Status
+changes here as modules land.
+
+| Section | Requirement | Code location | Status |
+|---------|-------------|---------------|--------|
+| 3 | Parse trade, bid, ask blocks independently | `src/intraday/io.py` | OPEN |
+| 3 | Attach asset id, common time zone | `io.py` | OPEN |
+| 3 | Merge by asset and timestamp (not by row) | `io.py` | OPEN |
+| 3 | Remove duplicates, diagnose missing minutes | `io.py`, `scripts/profile_data.py` | OPEN |
+| 3 | Check bid does not systematically exceed ask | `scripts/profile_data.py` | OPEN |
+| 3 | Features use information at or before t | `features.py`, `tests/test_leakage.py` | OPEN |
+| 3 | Drop targets crossing close or non-trading gaps | `targets.py` | OPEN |
+| 2 | Target log(RV + eps) for H = 5, 15, 30 | `targets.py` | OPEN |
+| 2 | Top-decile label (secondary task) | `targets.py` | OPEN |
+| 4.1 | Past log returns and RV over 1, 5, 15, 30 min | `features.py` | OPEN |
+| 4.1 | Rolling high-low range, distance from highs and lows, vol ratios | `features.py` | OPEN |
+| 4.2 | Volume, value, ticks; rolling totals and averages; acceleration; time-of-day standardized volume | `features.py` | OPEN |
+| 4.3 | Relative spread, spread changes, rolling spread stats, midpoint returns, bid/ask imbalance | `features.py` | OPEN |
+| 4.4 | Minutes since open, day of week, flexible time-of-day variables | `features.py` | OPEN |
+| 4.4 | Cross-asset mean return and RV of the other 16 assets | `features.py` | OPEN |
+| 5 | Historical-volatility baseline | `models.py` | OPEN |
+| 5 | Ridge and Lasso, hyperparameters chosen within fold | `models.py` | OPEN |
+| 5 | XGBoost | `models.py` | OPEN |
+| 5 | Pipeline: separate model per asset | `pipelines.py` | OPEN |
+| 5 | Pipeline: single pooled model | `pipelines.py` | OPEN |
+| 5 | Pipeline: pooled with asset ids and normalized features | `pipelines.py` | OPEN |
+| 6 | Walk-forward folds (Table 1) with gap at least H | `validation.py` | OPEN |
+| 6 | Scaling, selection, tuning inside training part only | `validation.py`, `pipelines.py` | OPEN |
+| 6 | Final July test untouched until choices are frozen | `scripts/run_final.py` | OPEN |
+| 6 | Leave-one-asset-out | `pipelines.py` | OPEN |
+| 7 | MAE, RMSE on log vol, OOS R² vs baseline | `evaluation.py` | OPEN |
+| 7 | QLIKE, rank correlation | `evaluation.py` | OPEN |
+| 7 | PR-AUC, recall in top decile, calibration | `evaluation.py` | OPEN |
+| 7 | Results by asset, horizon, time of day, market regime | `evaluation.py` | OPEN |
+| 8 | Four findings answered in the report | `reports/` | OPEN |
+| all | Research and explain the marked concepts | QUESTIONS section C, `reports/` | OPEN |
+
+## Suggested workstreams for five people
+
+Assign owners in the tables above when the team agrees. Workstreams 1 and 2 unblock the rest.
+
+1. Data pipeline: M1 (parser, merge, profile).
+2. Targets, folds and leakage tests: M2.
+3. Features: price/activity (M3a) and quote/cross-asset (M3b).
+4. Models and pipelines: M4, then leave-one-asset-out.
+5. Evaluation, figures, concept write-ups, report: M5 and M6.
+
+Everyone writes up the part they own and must be able to explain it in the review.
+
+## Update log
+
+| Date | Change |
+|------|--------|
+| 2026-12-02 | Created. Goals set from the project description and the instructor's announcement (reviews 12/8–12/11, report and code uploaded before the review). |

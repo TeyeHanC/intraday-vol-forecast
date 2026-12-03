@@ -1,0 +1,127 @@
+# Question matrix / 问题矩阵
+
+The single place where every open question lives. Five sections:
+
+- **A.** Research questions mapped to experiments (what the report must answer)
+- **B.** Design decisions (things the project description leaves to us)
+- **C.** Concepts we must research and explain (the description says "research and report")
+- **D.** Data checks (things to verify in the raw files)
+- **E.** Questions for the instructor
+
+Status: `OPEN` not started, `WIP` in progress, `DONE` answered (fill in the Answer column
+and, if it changes code, the commit). Update this file in the same commit that resolves a row.
+Owner is blank until the team splits the work.
+
+---
+
+## A. Research questions → experiments
+
+These are the four findings the project description says the project will produce
+(RQ1–RQ4), plus extra questions we think the review will probe (RQ5–RQ7).
+
+| ID | Question | Experiment | Models / variants compared | Metrics | Output | Status |
+|----|----------|------------|----------------------------|---------|--------|--------|
+| RQ1 | Do boosted trees materially beat the historical-volatility baseline and regularized linear models? | E1: same features, same folds, three model families, for each H in {5,15,30} | baseline, Ridge, Lasso, XGBoost | OOS R² vs baseline, MAE, RMSE (log vol), QLIKE, rank corr | Table by H; bar chart of R² vs baseline | OPEN |
+| RQ2 | Do bid-ask and quote-activity variables add predictive value beyond trade data? | E2: feature-group ablation | trade-only, trade+quote, trade+quote+cross-asset, all; Lasso and XGBoost | change in R² and QLIKE vs trade-only; permutation importance | Ablation table; importance plot | OPEN |
+| RQ3 | Does a pooled multi-asset model beat independently fitted models? Does it transfer to an unseen asset? | E3: three pipelines. E3b: leave-one-asset-out (train on 16, test on the 17th) | per-asset, pooled, pooled + asset ids and normalized features | per-asset metrics, win count across 17 assets; LOAO vs in-sample pooled | Table by asset; LOAO table | OPEN |
+| RQ4 | How does accuracy change across assets, horizons, time of day and market regime? | E4: slice the E1/E3 predictions, no new fitting | best model per pipeline | metrics by asset, H, 30-minute bucket of the day, volatility regime | Heatmaps and line plots | OPEN |
+| RQ5 | Can we detect top-decile volatility intervals? | E5: classification of RV in the top decile of the training distribution | logistic (regularized), XGBoost classifier, baseline rule from past RV | PR-AUC, recall in the top decile, calibration curve | PR curves; calibration plot | OPEN |
+| RQ6 | How sensitive are results to rolling-window sizes? (description: "experiment with the window size") | E6: vary window set for rolling features | windows such as {5,15,30,60} and combinations; choose on validation folds only | validation R², QLIKE | Sensitivity table; justification paragraph | OPEN |
+| RQ7 | How strong should regularization be, and which features survive Lasso? | E7: regularization path | Ridge/Lasso alpha grid; XGBoost depth, learning rate, trees, subsampling | validation curves; selected features per fold | Path plots; stability of selected features | OPEN |
+
+---
+
+## B. Design decisions
+
+Defaults are what the code uses until the team decides otherwise. When a decision is made,
+write the final choice and the reason in the Answer column.
+
+| ID | Decision | Options | Default now | Why it matters | Owner | Status | Answer / reason |
+|----|----------|---------|-------------|----------------|-------|--------|-----------------|
+| D1 | Top-decile threshold for the classification label | per asset vs pooled; always computed on the training part of each fold | per asset, train fold only | A threshold using test data leaks the future | | OPEN | |
+| D2 | What counts as the final "July" test set | use all July data that exists; per-asset end dates differ | all available July rows, report n per asset | July looks partial in the files checked so far (see X1) | | OPEN | |
+| D3 | Constant eps in log(RV + eps) | 1e-8, smaller than the smallest positive RV, or drop RV = 0 rows | `1e-8` in `config.EPS` | RV is exactly 0 when the price does not move; eps changes the lower tail a lot | | OPEN | |
+| D4 | Gap between train end and validation start | H for each H, or 30 min for all | 30 minutes for all (`config.GAP_MINUTES`) | Required to be at least H; one gap for all keeps folds identical across H | | OPEN | |
+| D5 | Definition of "asset-specific normalized features" for pipeline 3 | z-score with train-fold mean and std per asset; divide by asset's train-fold median; time-of-day normalization | z-score per asset with train-fold statistics | Must be fit on train only | | OPEN | |
+| D6 | Definition of "market-volatility regime" for slicing results | terciles or quartiles of the cross-asset mean RV; thresholds from training data | terciles of cross-asset mean RV | Needed for RQ4 | | OPEN | |
+| D7 | Rolling window sizes | {5,15,30,60} minutes and longer ones | decide in E6, validation folds only | Must be justified in the report | | OPEN | |
+| D8 | Minutes with no trade (missing bars) | leave gaps and drop affected samples; forward-fill the close with zero volume | leave gaps, drop samples whose feature or target window touches a gap | Forward-filling creates fake zero returns and lowers RV | | OPEN | |
+| D9 | Price used for returns | trade close vs bid-ask midpoint | trade close | The description defines returns from the trade price P_t | | OPEN | |
+| D10 | Timestamp convention for a bar | label is the start of the minute vs the end | assume start of the minute; verify with the first bar at 09:30 | Decides which bar is the last one before 16:00 and when the target window ends | | OPEN | |
+| D11 | Hyperparameter tuning scheme | tune on the four walk-forward folds; nested inner time split | the four folds; final July set untouched until all choices are frozen | Description: tuning only on training portions; test untouched | | OPEN | |
+| D12 | Cross-asset features when some assets have no bar at a minute | average the assets that are present; require at least k present | average the available assets, record the count | The "other 16" definition must exclude the target asset | | OPEN | |
+| D13 | Days with early close (half days) and windows crossing the close | drop any sample whose target window crosses the last bar of the day | drop | Required by data-preparation step 7 | | OPEN | |
+| D14 | Metric for model selection inside folds | MAE on log vol, RMSE, QLIKE | RMSE on log vol | Needs one primary metric so tuning is not ambiguous | | OPEN | |
+| D15 | QLIKE on which scale | QLIKE uses variance (RV²) not log RV; define exactly | variance scale, state formula in report | Easy to compute on the wrong scale | | OPEN | |
+
+---
+
+## C. Concepts to research and report
+
+The description marks each of these with "research this" or "what is this?". Each needs a
+short, correct explanation in the report because it will come up in the review.
+
+| ID | Concept | Where it appears | Our one-line understanding (edit as we learn) | Owner | Status |
+|----|---------|------------------|-----------------------------------------------|-------|--------|
+| C1 | Realized volatility | feature 4.1, target | square root of the sum of squared one-minute log returns over a window | | OPEN |
+| C2 | Rolling high-low range | feature 4.1 | max high minus min low over the last k minutes, often divided by price | | OPEN |
+| C3 | Pooled model | Section 5 | one model fit on rows from all assets together | | OPEN |
+| C4 | Asset-specific normalized features | Section 5 | features rescaled by each asset's own typical level so assets are comparable | | OPEN |
+| C5 | QLIKE | Section 7 | a volatility-forecast loss that penalizes under-prediction more than over-prediction; robust ranking property | | OPEN |
+| C6 | Rank correlation | Section 7 | Spearman or Kendall correlation between predicted and realized volatility | | OPEN |
+| C7 | PR-AUC | Section 7 | area under the precision-recall curve; suited to the rare top-decile class | | OPEN |
+| C8 | Recall among top-decile intervals | Section 7 | share of the true high-vol intervals the model flags | | OPEN |
+| C9 | Calibration | Section 7 | whether predicted probabilities match observed frequencies | | OPEN |
+| C10 | Regularization effect (Ridge vs Lasso) | RQ7 | shrinkage; Lasso also selects features | | OPEN |
+| C11 | XGBoost hyperparameters | RQ7 | learning rate, depth, min child weight, subsampling, L1 and L2 on leaf weights | | OPEN |
+
+---
+
+## D. Data checks
+
+Checked means we actually looked at the file, not that the description says so.
+
+| ID | Check | Finding so far | Status |
+|----|-------|----------------|--------|
+| X1 | Date range per asset | TSLA: trade 1/4/21 to 7/13/21. NIO: trade 2021-01-11 to 2021-07-23. So the data is Jan to July 2021 and July is partial; end dates differ by asset. Other 15 assets not checked yet | WIP |
+| X2 | Timestamp format | TSLA uses `1/4/21 9:30`; NIO uses `2021-01-11 09:30:00`. The parser must accept both | WIP |
+| X3 | Time zone | Bid/ask blocks start at about 03:59–04:00 and the trade block starts at 09:30, consistent with US Eastern, but the files do not say so. Verify across all assets | OPEN |
+| X4 | File layout | Rows 1–4 are headers (`BarTp,Trade`, blank, asset name, column names). Trade block is columns 0–7, bid block 9–16, ask block 18–25, each with Dates, Open, Close, High, Low, Value, Volume, Number Ticks. NIO's header row says `Unnamed: n`, so do not rely on header names | WIP |
+| X5 | Row counts | TSLA: trade 51,625, bid 121,213, ask 120,955 rows. Matches the description (about 51,625 and 121,000) | DONE for TSLA |
+| X6 | Bid and ask extended hours | Bid/ask run to 16:01+ and, for NIO, until 19:59. Restrict to 09:30–16:00 | OPEN |
+| X7 | Bid > ask violations | Not checked. The first TSLA bid row looks odd (open 450, close 709), so thin pre-market quotes may be noisy | OPEN |
+| X8 | Duplicate timestamps | Not checked | OPEN |
+| X9 | Missing minutes within RTH | Not checked | OPEN |
+| X10 | Meaning of Value for bid and ask blocks | Not clear (price times size?). Only matters if we use it as a feature | OPEN |
+| X11 | Zero-volume or zero-tick trade bars | Not checked | OPEN |
+
+---
+
+## E. Questions for the instructor
+
+Course rule: post on Ed Discussion before going to office hours. Do not email to request a
+time slot. A team of 5 does not need to send the roster email.
+
+| ID | Question | Why we need it | Status |
+|----|----------|----------------|--------|
+| I1 | Where do we upload the report and code, and by when (before 12/8, or before our own slot)? | The announcement says "we will indicate how to do so shortly" | OPEN, not yet asked |
+| I2 | Report format and length; code format; include data or only a README? | Avoid a rejected submission | OPEN, not yet asked |
+| I3 | Review format: slides needed? Does each member present a part? | 30-minute review per project | OPEN, not yet asked |
+| I4 | Is there a grading rubric? | Prioritize the work | OPEN, not yet asked |
+| I5 | Should the report state each member's contribution? | The announcement requires a substantial part per member | OPEN, not yet asked |
+| I6 | The July test set looks partial in the files we checked. Is that intended, or is a longer file available? | See X1 and D2 | OPEN, ask after all 17 files are checked |
+
+Draft Ed post for I1 to I5 (choose Question, Public; search Ed for "project" first):
+
+> **Final project: submission and review details**
+>
+> Hi Professor Bienstock and TAs,
+>
+> Our team (5 members) is working on the Intraday Volatility project. A few things we're unsure about:
+>
+> 1. **Upload:** Where do we upload the report and code, and what is the deadline (before 12/8, or before our own review slot)? Is there a required format or page limit for the report?
+> 2. **Review:** Do we need slides, or do we walk through the report and code directly? Does each member present a part?
+> 3. **Grading:** Is there a rubric or grading breakdown for the report and the review?
+> 4. **Work split:** Should the report state each member's contribution?
+>
+> Thank you!
