@@ -19,7 +19,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 42 项，已完成 39 项，进行中 3 项，未开始 0 项。
+进度：共 42 项，已完成 40 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -37,22 +37,22 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F12 | 交易活跃度特征 | 4.2 | `features.activity` |  | RQ1, RQ2 | Claude | 已完成（待复核） | commit tagged `[F12]` |
 | F13 | 报价与流动性特征 | 4.3 | `features.quote` |  | RQ2 | Claude | 已完成（待复核） | commit tagged `[F13]` |
 | F14 | 日历与时段特征 | 4.4 | `features.calendar` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F14]` |
-| F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `features.cross_asset` |  | RQ1, RQ3 | Claude | 已完成（待复核） | commit tagged `[F15]` |
-| F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `features.build_all`, `data/processed/` | feature leakage test | all | Claude | 已完成（待复核） | commit tagged `[F16]` |
+| F15 | 跨资产特征（其余 16 个资产的平均收益和平均波动率） | 4.4 | `cross_asset.cross_asset_features` |  | RQ1, RQ3 | Claude | 已完成（待复核） | commit tagged `[F15]` |
+| F16 | 按资产和预测期组装并缓存特征矩阵 | 3, 4 | `dataset.build_own_from_grid`, `dataset.load_own`, `dataset.attach_cross`, `data/processed/` | feature leakage test | all | Claude | 已完成（待复核） | commit tagged `[F16]` |
 | F17 | 每个特征的防泄漏测试（t 之后的数据被改动时，t 时刻的值不变） | 3 | `test_features.py`, `test_cross_asset.py`, `test_dataset.py` | itself | all | Claude | 已完成（待复核） | commit tagged `[F17]` |
 | F18 | 历史波动率基线 | 5 | `models.HistoricalVol` |  | RQ1 | Claude | 已完成（待复核） | commit tagged `[F18]` |
-| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.make_linear` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F19]` |
-| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.make_xgb` |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F20]` |
-| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.make_classifier` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F21]` |
-| F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.per_asset` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F22]` |
-| F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.pooled` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
-| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.pooled_ids` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
-| F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.loao` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F25]` |
+| F19 | Ridge 与 Lasso（正则强度在折叠内选择） | 5 | `models.fit_regressor` (ridge, lasso) |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F19]` |
+| F20 | XGBoost 回归（在折叠内调参） | 5 | `models.fit_regressor` (xgb) |  | RQ1, RQ7 | Claude | 已完成（待复核） | commit tagged `[F20]` |
+| F21 | 高波动分类器（正则化逻辑回归、XGBoost） | 2, 7 | `models.fit_classifier` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F21]` |
+| F22 | 训练方式：每个资产单独一个模型 | 5 | `pipelines.run_fold` (per_asset) |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F22]` |
+| F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.run_fold` (pooled) |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
+| F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.run_fold` (pooled_ids) |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
+| F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.run_loao` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F25]` |
 | F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` |  | RQ1-RQ4 | Claude | 已完成（待复核） | commit tagged `[F26]` |
 | F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F27]` |
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
 | F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
-| F30 | 报告用的表格和图 | 7, 8 | `scripts/make_figures.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
+| F30 | 报告用的表格和图 | 7, 8 | `scripts/make_tables.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
 | F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]` (script written, NOT run) |
 | F32 | 报告：四个主要发现和概念解释 | 8 | `reports/` |  | all | Claude | 进行中 |  |
 | F33 | 提交包：README，以及能直接运行的干净代码 | upload | `README.md` |  | upload | Claude | 进行中 |  |
@@ -64,24 +64,24 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F39 | 模型稳健性：保留全缺失的特征、分类单一类别的退路、更宽的调参网格、使用选出的树数 | 5 | `models.py` | `test_models` | R8, R13 | Claude | 已完成（待复核） | commit tagged `[F39]` |
 | F40 | 公平的汇总表：只用完整的比较组、市场状态分界只用合格训练行、分类切分、指标边界情况 | 7 | `make_tables.py`, `evaluation.py` | `test_make_tables`, `test_evaluation` | R4, R5, R9, R11 | Claude | 已完成（待复核） | commit tagged `[F40]` |
 | F41 | E6 窗口大小实验；D8 敏感性（严格 vs 沿用价格）；完整窗口基线敏感性 | 4, 5 | `features.WindowConfig`, `run_experiments.py` | `test_features` | R10, R7 | Claude | 已完成（待复核） | commit tagged `[F41]` |
-| F42 | 文档与代码同步；对独立复核的书面回应 | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  | R14 | Claude | 进行中 |  |
+| F42 | 文档与代码同步；对独立复核的书面回应 | all | `docs/reviews/response_2026-12-02.md`, `docs/*`, `reports/report.md` |  | R14 | Claude | 已完成（待复核） | commit tagged `[F42]` |
 
 ---
 
 ## B. 预测特征分组（参考）
 
 任何时刻 t 的特征只能用 t 及之前的数据。进度看 A 表里对应的功能编号。
-消融实验组（实验 E2，对应 RQ2）：`T` = 只用交易数据，`TQ` = 交易 + 报价，`TQC` = 交易 + 报价 + 跨资产，`ALL` = 全部。
+消融实验组（实验 E2，对应 RQ2）：`T` = 只用交易数据，`TQ` = 交易 + 报价，`ALL` = 交易 + 报价 + 跨资产。
 
 | 分组 | 预测特征（说明书） | 需要的数据 | 要试的窗口（分钟） | 基线 | Ridge/Lasso | XGBoost | 消融组 | 功能 |
 |------|--------------------|------------|--------------------|------|-------------|---------|--------|------|
-| P1 价格与波动率 | 过去 1、5、15、30 分钟的对数收益和已实现波动率；滚动最高最低价区间；离近期高点和低点的距离；短期与长期波动率之比 | 交易 | 1, 5, 15, 30, 60 | 只用过去 H 分钟的 RV | 用 | 用 | T, TQ, TQC, ALL | F11 |
-| P2 交易活跃度 | 成交量、成交额、笔数；滚动合计和均值；成交量加速度；相对该资产同一时刻常态的成交量 | 交易 | 5, 15, 30, 60 | 不用 | 用 | 用 | T, TQ, TQC, ALL | F12 |
-| P3 报价与流动性 | 相对价差 (ask - bid) / 中间价；价差变化；滚动价差统计；中间价收益；买卖量不平衡 | 买卖报价 | 5, 15, 30 | 不用 | 用 | 用 | TQ, TQC, ALL | F13 |
-| P4 日历 | 开盘后分钟数；星期几；灵活的时段变量（分桶或样条） | 无 | 不适用 | 不用 | 用 | 用 | T, TQ, TQC, ALL | F14 |
-| P5 跨资产 | 其余 16 个资产同一时刻的平均收益和平均波动率（不含目标资产） | 其他资产 | 1, 5, 15, 30 | 不用 | 用 | 用 | TQC, ALL | F15 |
+| P1 价格与波动率 | 过去 1、5、15、30 分钟的对数收益和已实现波动率；滚动最高最低价区间；离近期高点和低点的距离；短期与长期波动率之比 | 交易 | 1, 5, 15, 30, 60 | 只用过去 H 分钟的 RV | 用 | 用 | T, TQ, ALL | F11 |
+| P2 交易活跃度 | 成交量、成交额、笔数；滚动合计和均值；成交量加速度；相对该资产同一时刻常态的成交量 | 交易 | 5, 15, 30, 60 | 不用 | 用 | 用 | T, TQ, ALL | F12 |
+| P3 报价与流动性 | 相对价差 (ask - bid) / 中间价；价差变化；滚动价差统计；中间价收益；买卖量不平衡 | 买卖报价 | 5, 15, 30 | 不用 | 用 | 用 | TQ, ALL | F13 |
+| P4 日历 | 开盘后分钟数；星期几；灵活的时段变量（分桶或样条） | 无 | 不适用 | 不用 | 用 | 用 | T, TQ, ALL | F14 |
+| P5 跨资产 | 其余 16 个资产同一时刻的平均收益和平均波动率（不含目标资产） | 其他资产 | 1, 5, 15, 30 | 不用 | 用 | 用 | ALL | F15 |
 | P6 资产标识（只在第三种训练方式） | 资产编号（one-hot 或类别）和按资产标准化后的 P1–P3 | 训练折叠的统计量 | 不适用 | 不用 | 用 | 用 | ALL | F24 |
-| P7 缺失标记 | `trade_missing`、距上一笔成交的分钟数（缺失分钟沿用上一价格，所以需要这个标记） | 交易 | 不适用 | 不用 | 用 | 用 | T, TQ, TQC, ALL | F12 |
+| P7 缺失标记 | `trade_missing`、距上一笔成交的分钟数（缺失分钟沿用上一价格，所以需要这个标记） | 交易 | 不适用 | 不用 | 用 | 用 | T, TQ, ALL | F12 |
 
 所有分组共同的规则：t 时刻的值不能依赖 t 之后的任何一根 bar；缩放和标准化的统计量只来自折叠的训练部分；训练集和验证集的缺失值处理方式相同。
 
@@ -105,14 +105,14 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | XGBoost | 每个资产单独 | | | | 调：树的数量、学习率、深度、最小子节点权重、行列采样、L1/L2 |
 | XGBoost | 全部合并 | | | | |
 | XGBoost | 合并 + 资产标识 | | | | |
-| 每个 H 下最好的模型 | 留一资产 | | | | RQ3 的迁移测试 |
+| Lasso 和 XGBoost | 留一资产 | 未做 | 6 月，折叠 4 | 未做 | RQ3 的迁移测试（只做 H = 15） |
 
 附加实验：
 
 | 实验 | 变化的因素 | 固定的条件 |
 |------|------------|------------|
-| E2 消融（RQ2） | 特征集 T、TQ、TQC、ALL | Lasso 和 XGBoost，最好的训练方式，所有 H |
-| E5 分类（RQ5） | 逻辑回归、XGBoost 分类器、基于过去 RV 的规则 | 前 10% 高波动标签，所有 H |
-| E6 窗口（RQ6） | P1–P3 的窗口组合 | XGBoost，合并训练，H = 15 |
-| D8 敏感性 | 沿用上一价格 vs 保留缺口 | Lasso，合并训练，H = 15；保留缺口时去掉 TGP 和 USX |
-| D17 敏感性 | 有无 TGP 和 USX | 合并 XGBoost，所有 H |
+| E2 消融（RQ2） | 特征集 T、TQ、ALL | Lasso 和 XGBoost，合并 + 资产标识，所有 H |
+| E5 分类（RQ5） | 逻辑回归、XGBoost 分类器、基于过去 RV 的规则 | 前 10% 高波动标签，合并 + 资产标识，所有 H，按资产、时段、状态切分 |
+| E6 窗口（RQ6） | 滚动窗口组合 short / base / long | Lasso 和 XGBoost，合并 + 资产标识，H = 15 |
+| D8 敏感性 | 全部行 vs 目标窗口内没有“无成交分钟”的行（严格） | 重新给 E1 的预测打分（不重训，模型用沿用价格的标签训练） |
+| D17 敏感性 | 17 个资产 vs 去掉 TGP 和 USX | 重新给 E1 的预测打分（不重训） |

@@ -153,7 +153,7 @@ def e1_tables(all_runs):
     sel = lambda s: s.exp == "e1"
     exp = expected_specs(sel)
     g = group_common(all_runs, sel, expected=exp)
-    rows, rows_fw, rows_strict = [], [], []
+    rows, rows_fw, rows_strict, rows_excl = [], [], [], []
     for (h,), items in g.items():
         for spec, f in items:
             rows.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f)})
@@ -161,12 +161,15 @@ def e1_tables(all_runs):
             rows_fw.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["mso"] >= h])})
             # sensitivity D8: strict windows = target windows without a no-trade minute (same target with or without carry-forward)
             rows_strict.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[f["gap"] == 0.0])})
+            # sensitivity D17: the two illiquid assets removed from the scoring (models were still trained with them)
+            rows_excl.append({"H": h, "model": spec.model, "pipeline": spec.pipeline, **ev.regression_metrics(f[~f["asset"].isin(["TGP", "USX"])])})
     if not rows:
         return pd.DataFrame(columns=["H", "model", "pipeline"]), g
     t = pd.DataFrame(rows).sort_values(["H", "model", "pipeline"])
     table(t, "e1_summary.csv", index=False)
     table(pd.DataFrame(rows_fw).sort_values(["H", "model", "pipeline"]), "e1_summary_fullwindow.csv", index=False)
     table(pd.DataFrame(rows_strict).sort_values(["H", "model", "pipeline"]), "e1_summary_strict.csv", index=False)
+    table(pd.DataFrame(rows_excl).sort_values(["H", "model", "pipeline"]), "e1_summary_excl_illiquid.csv", index=False)
 
     byfold = []
     gf = group_common(all_runs, sel, group_by=("horizon", "fold"), expected=exp)

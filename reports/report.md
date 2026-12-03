@@ -27,7 +27,7 @@ What the profile showed, and what we did about it:
 
 - **Different periods.** The files start on 1/4, 1/11 or 2/1 (COIN on its listing day, 4/14) and end between 7/13 and 8/13. The "July" test
   set is therefore 8 to 21 trading days depending on the asset, and COIN has no training data in the first two folds. We keep calendar-month
-  folds as specified and skip an asset in a fold where it has no training rows.
+  folds as specified. The per-asset pipeline skips an asset with fewer than 2,000 training rows in a fold; the pooled models still predict for such an asset (COIN in the first two folds, with a missing time-of-day baseline and no asset-specific statistics).
 - **Sparse trading.** Some names often have no trade in a minute: TGP 62% and USX 46% of regular-hours minutes, ASML 12%, ABR 7%, UBS 6%, the
   rest under 2%. A minute with no trade bar means no trade happened, so we carry the last trade price forward within the day (a zero return).
   Dropping every window that touches a gap would have kept 0.02% of TGP, 0.8% of USX and 23 to 34% of ASML, ABR and UBS (decision D8). Minutes after the last bar of a file (TSLA stops at 15:49 on its last day) are missing data, not no-trade minutes, and are outside the session.
@@ -44,12 +44,12 @@ With P_t the trade close, r_t = log(P_t / P_{t-1}) inside a day (no overnight re
 RV_{t,H} = sqrt(sum_{j=1..H} r_{t+j}^2), the target is y_{t,H} = log(RV_{t,H} + eps), eps = 1e-8. A row at minute t uses predictors
 from bars up to and including t and a target from bars t+1 to t+H. Windows never cross the close.
 
-Predictors (98 per row, groups in `docs/FEATURE_MATRIX.md` section B):
+Predictors (98 per row: 97 computed from the bars, plus the time-of-day volume baseline that is fitted per fold; groups in `docs/FEATURE_MATRIX.md` section B):
 
 | Group | Contents |
 |---|---|
 | Price and volatility | log returns and log past RV over 1, 5, 15, 30 (RV also 60) minutes; rolling high-low range and distance from the high and low over 5-60 minutes; ratios of short to long volatility |
-| Trading activity | log volume, value and ticks (current, rolling sums over 5-60, means over 5 and 30), volume acceleration, volume relative to the asset's usual level at that time of day (prior days only), trade-gap flags |
+| Trading activity | log volume, value and ticks (current, rolling sums over 5-60, means over 5 and 30), volume acceleration, volume relative to the asset's usual level at that time of day (a baseline frozen on the fold's fit rows, decision D19), trade-gap flags |
 | Quotes and liquidity | relative spread in basis points, its change and rolling mean, standard deviation and maximum; midpoint returns and midpoint realized volatility; bid-versus-ask volume and tick imbalance; quote activity; quote age |
 | Calendar | minutes since the open, minutes to the close, harmonics of the time of day, day-of-week indicators |
 | Cross-asset | mean return and log of mean past RV of the other assets at the same minute, the target asset excluded |
@@ -60,10 +60,10 @@ At the open a window uses the bars available so far (its RV is rescaled to a ful
 
 Models: the **historical-volatility baseline** (forecast log(RV over the preceding H minutes)); **Ridge** and **Lasso** (median imputation,
 standardization); **XGBoost** (histogram trees). Hyperparameters are chosen only on training rows: the training days are split in time,
-the earliest 80% of days fit candidate settings and the latest 20% score them, and the chosen setting is refit on all training rows.
+the earliest 80% of days fit candidate settings and the latest 20% score them, and the chosen setting is refit on all training rows. Everything that depends on data (the time-of-day baseline, per-asset normalization, class thresholds) is refit on the inner-fit days inside this tuning, so the days that score a candidate never shape its preprocessing. XGBoost searches the depth (2, 3, 5, 7) and then the minimum child weight (20, 100, 400) and refits with the tree count picked on the inner block; Lasso and Ridge use wide alpha grids that were extended after a first run picked values at the edge.
 
 Pipelines: **per asset** (one model per asset), **pooled** (one model on all assets, no asset information) and **pooled with identifiers**
-(asset indicators plus each predictor z-scored per asset with training statistics). **Leave-one-asset-out** trains a pooled model on 16
+(asset indicators plus per-asset z-scores, from fit-row statistics, of the price, activity, quote and cross-asset predictors; the calendar terms and the trade-missing flag are not normalized). **Leave-one-asset-out** trains a pooled model on 16
 assets, recomputes the cross-asset predictors without the held-out asset so that it influences nobody's features, and predicts the 17th.
 
 ## 5. Validation
@@ -88,7 +88,7 @@ All models are compared on **common rows**: for each horizon and fold, only the 
 - **MAE, RMSE** on log volatility, and **out-of-sample R2 relative to the baseline**: 1 - SSE(model) / SSE(baseline). Zero means no better than the
   historical-volatility rule; one means perfect.
 - **QLIKE.** A loss for variance forecasts. With realized variance v = RV^2 and forecast h, QLIKE = v/h - log(v/h) - 1. It is zero when h = v, penalizes
-  under-forecasts more than over-forecasts of the same ratio, and its ranking of forecasts is not distorted by noise in the realized proxy.
+  under-forecasts more than over-forecasts of the same ratio. It is one of the losses (with squared error on variances) whose ranking of competing forecasts is preserved when the realized variance is only a noisy proxy for the true one (Patton, 2011); that robustness assumes the forecasts and the proxy are both on the variance scale, as here.
   We use h = (exp(prediction) - eps)^2, and floor both variances at 1e-12.
 - **Rank correlation.** Spearman correlation between predicted and realized log volatility: the correlation of their ranks, so only the ordering matters.
 - **PR-AUC.** Area under the precision-recall curve (average precision) for the rare top-decile class. A model with no skill scores the share of positive rows, not 0.5.
@@ -99,12 +99,18 @@ All models are compared on **common rows**: for each horizon and fold, only the 
 
 The top-decile label is 1 when RV is at or above the 90th percentile of that asset's training-period RV. Because the cut-off is fixed from the past, the share of positive rows in a later month can differ from 10%.
 
-<!-- RESULTS: sections 7 and 8 are filled from reports/results/summary.md once the validation runs finish -->
+## 7. Validation results
+
+To be filled from `reports/results/summary.md` once the validation runs made by the fixed code finish: common-row comparison of models and pipelines (E1), the quote and cross-asset ablation (E2), the window-size experiment (E6), the top-decile classification (E5) and leave-one-asset-out, and errors by asset, horizon, time of day and regime, always with row counts. Sensitivity tables: rows with a full H-minute baseline window, strict target windows (no no-trade minute), and without TGP and USX.
+
+## 8. Final evaluation (July)
+
+Reserved. Filled only after the team freezes its choices (`reports/final_choice.json`) and runs `scripts/run_final.py --confirm-frozen` once.
 
 ## 9. Decisions and limitations
 
-All design choices that the description leaves open are listed with their status in `docs/QUESTIONS.md` (D1-D18). The main ones: missing minutes are carried
-forward (D8), eps = 1e-8 (D3), windows are partial at the open (D18), per-asset top-decile thresholds (D1), regime terciles of the cross-asset mean volatility (D6).
+All design choices that the description leaves open are listed with their status in `docs/QUESTIONS.md` (D1-D19). The main ones: missing minutes are carried
+forward (D8), eps = 1e-8 (D3), windows are partial at the open (D18), per-asset top-decile thresholds (D1), regime terciles of the cross-asset mean volatility (D6), a time-of-day volume baseline frozen on the fit rows (D19). The independent review of 2026-12-02 and our response are in `docs/reviews/`; its findings changed the data handling, the validation protocol and the tables, and every validation result in this report was produced after those fixes.
 Limitations: about six months of data from one year; assets with different coverage; illiquid names (TGP, USX) have a large share of exactly-zero volatility at H = 5;
 the July test set is short; predictions of log volatility are not bias-corrected before QLIKE.
 
