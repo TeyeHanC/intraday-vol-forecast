@@ -71,3 +71,51 @@ def test_a_run_without_its_metadata_file_does_not_count(tmp_path):
     runs.save(spec, preds, [], 1.0, tmp_path, run_version="v")
     (tmp_path / f"{spec.name}.json").unlink()                                 # interrupted after the predictions were written
     assert not runs.exists(spec, tmp_path, run_version="v")
+
+
+def test_changing_the_raw_input_or_the_fold_design_changes_the_versions(tmp_path, monkeypatch):
+    """Review R18: the fold logic, the runner and the raw files are part of a run's identity."""
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "A.csv").write_text("x" * 10)
+    f1 = version.raw_fingerprint(raw)
+    (raw / "A.csv").write_text("x" * 11)                                      # a replaced export of a different size
+    assert version.raw_fingerprint(raw) != f1
+    assert "validation.py" in version.FIT_FILES and "scripts/run_experiments.py" in version.RUNNER_FILES
+    fake = tmp_path / "pkg"
+    fake.mkdir()
+    for f in version.DATA_FILES + version.FIT_FILES:
+        (fake / f).write_text("x")
+    monkeypatch.setattr(version, "PKG", fake)
+    before = version.run_version()
+    (fake / "validation.py").write_text("a different fold design")
+    assert version.run_version() != before
+
+
+def test_a_damaged_prediction_file_does_not_count_as_a_finished_run(tmp_path):
+    spec = runs.RunSpec("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1")
+    idx = pd.date_range("2021-03-01 09:30", periods=4, freq="1min", tz=config.TIMEZONE)
+    preds = pd.DataFrame({"asset": list("AAAA"), "pred": 1.0, "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01}, index=idx)
+    runs.save(spec, preds, [], 1.0, tmp_path, run_version="v")
+    payload = tmp_path / "predictions" / f"{spec.name}.parquet"
+    assert runs.exists(spec, tmp_path, run_version="v") and len(runs.load_specs(tmp_path, current_only=False)) == 1
+    payload.write_bytes(payload.read_bytes()[:50])                              # an interrupted copy: truncated, metadata still there
+    assert not runs.exists(spec, tmp_path, run_version="v")
+    assert not (tmp_path / "predictions" / f"{spec.name}.parquet.tmp").exists()    # no half-written leftover from the normal path
+
+
+def test_a_failed_write_leaves_the_previous_payload_untouched(tmp_path, monkeypatch):
+    spec = runs.RunSpec("e1", "reg", "ridge", "pooled", "ALL", 15, "fold1")
+    idx = pd.date_range("2021-03-01 09:30", periods=4, freq="1min", tz=config.TIMEZONE)
+    good = pd.DataFrame({"asset": list("AAAA"), "pred": 1.0, "base": 0.0, "mso": 0.0, "y": 0.0, "rv": 0.01}, index=idx)
+    runs.save(spec, good, [], 1.0, tmp_path, run_version="v")
+    payload = tmp_path / "predictions" / f"{spec.name}.parquet"
+    before = payload.read_bytes()
+
+    def boom(self, *a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", boom)
+    with pytest.raises(OSError):
+        runs.save(spec, good.assign(pred=2.0), [], 1.0, tmp_path, run_version="v")
+    assert payload.read_bytes() == before and runs.exists(spec, tmp_path, run_version="v")

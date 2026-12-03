@@ -30,7 +30,7 @@ import pandas as pd
 from sklearn.metrics import precision_recall_curve
 
 import run_experiments as rx
-from intraday import config, dataset, evaluation as ev, runs, validation
+from intraday import config, dataset, evaluation as ev, runs, validation, version
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = runs.RESULTS_DIR / "tables"
@@ -522,6 +522,10 @@ def fits_tables():
 
 
 def fig_sweeps():
+    stamp = runs.RESULTS_DIR / "sweeps_VERSION.txt"
+    if not stamp.exists() or stamp.read_text().strip() != f"run_version {version.run_version()}":
+        print("skipping sweep figures: the sweep files were not made by the current code (run scripts/run_sweeps.py)")
+        return
     lin, xg = runs.RESULTS_DIR / "sweeps_linear.csv", runs.RESULTS_DIR / "sweeps_xgb.csv"
     if lin.exists():
         d = pd.read_csv(lin)
@@ -560,8 +564,19 @@ def fig_sweeps():
 
 # ---------------------------------------------------------------------------
 
+def reset_outputs() -> None:
+    """Remove tables and figures of an earlier generation so a group skipped now cannot leave an old file that looks current,
+    and stamp the new generation with the run version (review R18)."""
+    TABLES.mkdir(parents=True, exist_ok=True)
+    FIGS.mkdir(parents=True, exist_ok=True)
+    for f in list(TABLES.glob("*.csv")) + list(FIGS.glob("fig*.png")):
+        f.unlink()
+    (TABLES / "VERSION.txt").write_text(f"run_version {version.run_version()}\n")
+
+
 def main() -> None:
     style()
+    reset_outputs()
     all_runs = load_all()
     print(len(all_runs), "runs loaded")
     if not all_runs:

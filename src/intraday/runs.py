@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 from . import config, version
 
@@ -39,13 +40,23 @@ def _paths(spec: RunSpec, root: Path = RESULTS_DIR) -> tuple[Path, Path]:
     return root / "predictions" / f"{spec.name}.parquet", root / f"{spec.name}.json"
 
 
+def _payload_ok(p: Path, meta: dict) -> bool:
+    """The prediction file can be opened and has the number of rows the metadata recorded (an interrupted or damaged
+    write fails this)."""
+    try:
+        return pq.ParquetFile(p).metadata.num_rows == meta.get("n_rows")
+    except Exception:
+        return False
+
+
 def exists(spec: RunSpec, root: Path = RESULTS_DIR, run_version: str | None = None) -> bool:
-    """True if the run's files exist and were made by the current code (hash in the metadata)."""
+    """True if the run's files exist, were made by the current code (hash in the metadata) and are intact."""
     p, m = _paths(spec, root)
     if not (p.exists() and m.exists()):
         return False
+    meta = json.loads(m.read_text())
     want = run_version if run_version is not None else version.run_version()
-    return json.loads(m.read_text()).get("version") == want
+    return meta.get("version") == want and _payload_ok(p, meta)
 
 
 def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path = RESULTS_DIR, run_version: str | None = None) -> None:
@@ -56,7 +67,9 @@ def save(spec: RunSpec, preds: pd.DataFrame, infos, seconds: float, root: Path =
         if c in out:
             out[c] = out[c].astype("float32")
     out["asset"] = out["asset"].astype("category")
-    out.to_parquet(p)
+    tmp_p = p.with_suffix(".parquet.tmp")                 # write beside the target, then replace: never a half-written file
+    out.to_parquet(tmp_p)
+    tmp_p.replace(p)
     ver = run_version if run_version is not None else version.run_version()
     # metadata is written last: a run counts as done only when both files are complete (review R12)
     tmp = m.with_suffix(".tmp")
@@ -74,7 +87,7 @@ def load_specs(root: Path = RESULTS_DIR, current_only: bool = True) -> list[tupl
     want = version.run_version()
     for m in sorted(Path(root).glob("*.json")):
         meta = json.loads(m.read_text())
-        if current_only and meta.get("version") != want:
+        if current_only and (meta.get("version") != want or not _payload_ok(_paths(RunSpec(**meta["spec"]), root)[0], meta)):
             continue
         out.append((RunSpec(**meta["spec"]), meta))
     return out
