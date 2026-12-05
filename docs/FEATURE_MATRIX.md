@@ -112,6 +112,7 @@ and each invariant below must be enforced by named tests (checked by `tests/test
 | F64 | Pre-flight steps inside run_all.sh; invariants proposed by the audit listed in A0b with their status; wording limits in the holdout story; response to the audit | process | `scripts/run_all.sh`, `docs/FEATURE_MATRIX.md`, `docs/reviews/response_audit_2026-12-03.md` |  | `test_invariants` | audit III | Claude | DONE (needs review) | commit tagged `[F64]` |
 | F65 | Report revision after the independent read-through (RP1-RP17): corrected holdout disclosure, QLIKE mechanism, fold winners, strict-window sensitivity, wording and stale statuses; regime/open overlap table | 8 | `reports/report.md`, `scripts/regime_overlap.py`, `docs/reviews/codex_report_read_2026-12-03.md` |  |  | report | Claude | DONE (needs review) | commit tagged `[F65]` |
 | F66 | Decision matrix for the team: every design decision D1-D20 in one table with the choice, why, its cost, status, the F rows that implement it and who confirmed it (Chinese and English) | process | `docs/DECISION_MATRIX.md`, `docs/QUESTIONS.md` |  |  | team understanding | Claude | DONE (needs review) | commit tagged `[F66]` |
+| F67 | Report section 4.1: equations (1)-(5) and Table 1 comparing the benchmark with Ridge, Lasso and XGBoost (a real table, not a figure) | 8 | `reports/report.md` |  |  | benchmark | Claude | DONE (needs review) | commit tagged `[F67]` |
 
 ---
 

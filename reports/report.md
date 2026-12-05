@@ -73,6 +73,41 @@ Pipelines: **per asset** (one model per asset), **pooled** (one model on all ass
 (asset indicators plus per-asset z-scores, from fit-row statistics, of the price, activity, quote and cross-asset predictors; the calendar terms and the trade-missing flag are not normalized). **Leave-one-asset-out** trains a pooled model on 16
 assets, recomputes the cross-asset predictors without the held-out asset so that it influences nobody's features, and predicts the 17th.
 
+### 4.1 The benchmark and the three models: formulas and Table 1
+
+All models forecast the same target from the same rows. With the one-minute log return $r_t = \log(P_t / P_{t-1})$ (inside one trading day), the target is
+
+$$y_{t,H} = \log\left(RV_{t,H} + \varepsilon\right), \qquad RV_{t,H} = \sqrt{\sum_{j=1}^{H} r_{t+j}^{2}}, \qquad \varepsilon = 10^{-8} \tag{1}$$
+
+**Benchmark (historical volatility).** The forecast is the realized volatility of the past $H$ minutes, with no parameters (at the open it uses the returns available so far, rescaled to a full window, decision D18):
+
+$$\hat{y}^{\,\mathrm{base}}_{t,H} = \log\left(\sqrt{\sum_{j=0}^{H-1} r_{t-j}^{2}} + \varepsilon\right) \tag{2}$$
+
+**Ridge and Lasso.** Both are linear in the $K$ standardized predictors $z_k$ (median imputation, then standardization):
+
+$$\hat{y}_{t,H} = b_0 + \sum_{k=1}^{K} b_k z_k, \qquad \hat{b}^{\mathrm{ridge}} = \arg\min_{b} \sum_t \left(y_t - \hat{y}_t\right)^2 + \alpha \sum_k b_k^{2}, \qquad \hat{b}^{\mathrm{lasso}} = \arg\min_{b} \frac{1}{2n}\sum_t \left(y_t - \hat{y}_t\right)^2 + \alpha \sum_k \left|b_k\right| \tag{3}$$
+
+**XGBoost.** A sum of $M$ regression trees, each fitted to the error left by the trees before it, with learning rate $\eta = 0.05$ and an L2 penalty $\lambda = 1$ on the leaf values:
+
+$$\hat{y}_{t,H} = \sum_{m=1}^{M} \eta \, f_m\left(x_t\right) \tag{4}$$
+
+**Skill relative to the benchmark.** Out-of-sample $R^2$ is measured against the benchmark, so the benchmark scores $0$ and a perfect forecast $1$:
+
+$$R^{2} = 1 - \frac{\sum_t \left(y_t - \hat{y}_t\right)^{2}}{\sum_t \left(y_t - \hat{y}^{\,\mathrm{base}}_t\right)^{2}} \tag{5}$$
+
+Table 1 states, for each row, the one thing that changes relative to the row above.
+
+**Table 1.** The benchmark and the three models. $R^2$ and RMSE (of log volatility) are for $H = 15$, pooled models with asset ids, validation folds 1-4 (Section 7.1).
+
+| Model | Idea | What changes relative to the row above | $R^2$ | RMSE |
+|---|---|---|---|---|
+| Benchmark (historical volatility) | the next $H$ minutes look like the last $H$ minutes, eq. (2) | nothing is learned | 0 | 0.872 |
+| Ridge | a weight for each predictor, all weights shrunk toward 0, eq. (3) | weights are learned from the predictors | 0.535 | 0.594 |
+| Lasso | same, but weak predictors are dropped, eq. (3) | the penalty $\alpha \sum \lvert b_k \rvert$ replaces $\alpha \sum b_k^{2}$, so many weights become exactly 0 | 0.533 | 0.596 |
+| XGBoost | many small if-then trees added together, eq. (4) | weights are replaced by rules, which allows interactions and non-linear effects | 0.538 | 0.593 |
+
+*Notes to Table 1.* $K = 98$ predictors (115 columns once the asset indicators are added). Ridge searches $\alpha \in \{0.01, 0.1, \dots, 10^{5}\}$ (8 values) and Lasso $\alpha \in \{10^{-6}, \dots, 0.3\}$ (12 values), on the last 20% of the training days (Section 4). XGBoost searches the depth $\{2, 3, 5, 7\}$ and the minimum child weight $\{20, 100, 400\}$ and stops adding trees by early stopping (at most 800). Fit time per run: Ridge 13-20 s, Lasso 39-104 s, XGBoost 48-84 s. The three learned models are within 0.005 of each other in $R^2$, so in this data most of the gain over the benchmark comes from the extra information in the predictors, not from the form of the model (Section 7.1).
+
 ## 5. Validation
 
 No random splits. Four expanding walk-forward folds (train Jan-Feb, validate Mar; Jan-Mar then Apr; Jan-Apr then May; Jan-May then Jun),

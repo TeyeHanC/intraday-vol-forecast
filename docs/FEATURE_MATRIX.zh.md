@@ -37,7 +37,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 每一行是项目必须具备的一个功能。中文版省略了“输入 -> 输出”一列，需要时看英文版。
 
 
-进度：共 66 项，已完成 64 项，进行中 2 项，未开始 0 项。
+进度：共 67 项，已完成 65 项，进行中 2 项，未开始 0 项。
 
 | 编号 | 功能 | 说明书章节 | 模块 / 函数 | 测试 | 服务于 | 负责人 | 状态 | 完成于 |
 |------|------|------------|-------------|------|--------|--------|------|--------|
@@ -107,6 +107,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F64 | run_all.sh 里加入预检步骤；审计提出的不变量列入 A0b 并标明状态；暴露说明里限定措辞；对审计的回应 | process | `scripts/run_all.sh`, `docs/FEATURE_MATRIX.md`, `docs/reviews/response_audit_2026-12-03.md` | `test_invariants` | audit III | Claude | 已完成（待复核） | commit tagged `[F64]` |
 | F65 | 根据独立通读（RP1-RP17）修改报告：更正暴露说明、QLIKE 机制、各折冠军、严格窗口敏感性、措辞和过时状态；新增市场状态与开盘重叠的表 | 8 | `reports/report.md`, `scripts/regime_overlap.py`, `docs/reviews/codex_report_read_2026-12-03.md` |  | report | Claude | 已完成（待复核） | commit tagged `[F65]` |
 | F66 | 决策矩阵：把设计决策 D1-D20 汇总成一张表，写明选择、原因、代价、状态、对应的 F 行和确认人（中英文），方便全队查看 | process | `docs/DECISION_MATRIX.md`, `docs/QUESTIONS.md` |  | team understanding | Claude | 已完成（待复核） | commit tagged `[F66]` |
+| F67 | 报告 4.1 节：公式 (1)-(5) 和表 1，把基准与 Ridge、Lasso、XGBoost 并排比较（真表格，不是图片） | 8 | `reports/report.md` |  | benchmark | Claude | 已完成（待复核） | commit tagged `[F67]` |
 
 ---
 
