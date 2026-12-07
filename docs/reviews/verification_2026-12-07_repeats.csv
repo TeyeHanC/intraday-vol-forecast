@@ -1,0 +1,41 @@
+model,pipeline,H,fold,run,r2_saved,r2_repeat,setting_saved,setting_repeat
+ridge,pooled_ids,5,fold1,"second machine, seed 0",0.466737,0.466737,alpha 10000,alpha 10000
+ridge,pooled_ids,5,fold2,"second machine, seed 0",0.471591,0.471947,alpha 10,alpha 1
+ridge,pooled_ids,5,fold3,"second machine, seed 0",0.461277,0.461307,alpha 0.1,alpha 1
+ridge,pooled_ids,5,fold4,"second machine, seed 0",0.476434,0.476434,alpha 0.01,alpha 0.01
+ridge,pooled_ids,5,all,"second machine, seed 0",0.469124,0.469214,RMSE 1.6906,RMSE 1.6904
+ridge,pooled_ids,15,fold1,"second machine, seed 0",0.575392,0.57539,alpha 1000,alpha 1000
+ridge,pooled_ids,15,fold2,"second machine, seed 0",0.53919,0.53919,alpha 1000,alpha 1000
+ridge,pooled_ids,15,fold3,"second machine, seed 0",0.524706,0.525166,alpha 10,alpha 0.01
+ridge,pooled_ids,15,fold4,"second machine, seed 0",0.517455,0.517454,alpha 0.01,alpha 0.01
+ridge,pooled_ids,15,all,"second machine, seed 0",0.534849,0.534996,RMSE 0.5945,RMSE 0.5944
+ridge,pooled_ids,30,fold1,"second machine, seed 0",0.727736,0.727734,alpha 1000,alpha 1000
+ridge,pooled_ids,30,fold2,"second machine, seed 0",0.689868,0.689883,alpha 10,alpha 10
+ridge,pooled_ids,30,fold3,"second machine, seed 0",0.705287,0.70525,alpha 0.01,alpha 0.1
+ridge,pooled_ids,30,fold4,"second machine, seed 0",0.657173,0.657169,alpha 1000,alpha 1000
+ridge,pooled_ids,30,all,"second machine, seed 0",0.693117,0.693107,RMSE 0.2921,RMSE 0.2921
+lasso,pooled_ids,15,fold1,"second machine, seed 0",0.574453,0.574453,alpha 0.0001,alpha 0.0001
+lasso,pooled_ids,15,fold2,"second machine, seed 0",0.537353,0.537353,alpha 0.001,alpha 0.001
+lasso,pooled_ids,15,fold3,"second machine, seed 0",0.523323,0.523323,alpha 1e-06,alpha 1e-06
+lasso,pooled_ids,15,fold4,"second machine, seed 0",0.514442,0.514442,alpha 0.0003,alpha 0.0003
+lasso,pooled_ids,15,all,"second machine, seed 0",0.532982,0.532982,RMSE 0.5957,RMSE 0.5957
+xgb,pooled_ids,5,fold1,"second machine, seed 0",0.46985,0.46946,"depth 2, weight 100, 355 trees","depth 2, weight 400, 320 trees"
+xgb,pooled_ids,5,fold2,"second machine, seed 0",0.475789,0.477524,"depth 3, weight 100, 195 trees","depth 3, weight 400, 304 trees"
+xgb,pooled_ids,5,fold3,"second machine, seed 0",0.471634,0.473593,"depth 3, weight 400, 219 trees","depth 3, weight 400, 310 trees"
+xgb,pooled_ids,5,fold4,"second machine, seed 0",0.485989,0.48642,"depth 3, weight 20, 521 trees","depth 3, weight 400, 348 trees"
+xgb,pooled_ids,5,all,"second machine, seed 0",0.476314,0.477292,RMSE 1.6791,RMSE 1.6775
+xgb,pooled_ids,15,fold1,"second machine, seed 0",0.578199,0.581129,"depth 3, weight 400, 403 trees","depth 5, weight 400, 169 trees"
+xgb,pooled_ids,15,fold2,"second machine, seed 0",0.533859,0.534253,"depth 7, weight 400, 102 trees","depth 7, weight 400, 123 trees"
+xgb,pooled_ids,15,fold3,"second machine, seed 0",0.531954,0.533934,"depth 2, weight 400, 527 trees","depth 5, weight 400, 182 trees"
+xgb,pooled_ids,15,fold4,"second machine, seed 0",0.522236,0.522481,"depth 3, weight 400, 424 trees","depth 3, weight 400, 425 trees"
+xgb,pooled_ids,15,all,"second machine, seed 0",0.537906,0.539222,RMSE 0.5925,RMSE 0.5917
+xgb,pooled_ids,30,fold1,"second machine, seed 0",0.740406,0.739322,"depth 3, weight 400, 690 trees","depth 3, weight 400, 673 trees"
+xgb,pooled_ids,30,fold2,"second machine, seed 0",0.683275,0.686248,"depth 5, weight 100, 438 trees","depth 3, weight 100, 733 trees"
+xgb,pooled_ids,30,fold3,"second machine, seed 0",0.718732,0.720294,"depth 3, weight 400, 349 trees","depth 3, weight 100, 422 trees"
+xgb,pooled_ids,30,fold4,"second machine, seed 0",0.670524,0.671144,"depth 3, weight 400, 782 trees","depth 3, weight 400, 798 trees"
+xgb,pooled_ids,30,all,"second machine, seed 0",0.702298,0.703315,RMSE 0.2877,RMSE 0.2872
+xgb,pooled_ids,15,fold1,"second machine, seed 1",0.578199,0.580981,"depth 3, weight 400, 403 trees","depth 5, weight 400, 158 trees"
+xgb,pooled_ids,15,fold2,"second machine, seed 1",0.533859,0.532534,"depth 7, weight 400, 102 trees","depth 5, weight 100, 143 trees"
+xgb,pooled_ids,15,fold3,"second machine, seed 1",0.531954,0.535619,"depth 2, weight 400, 527 trees","depth 3, weight 400, 363 trees"
+xgb,pooled_ids,15,fold4,"second machine, seed 1",0.522236,0.522204,"depth 3, weight 400, 424 trees","depth 3, weight 400, 409 trees"
+xgb,pooled_ids,15,all,"second machine, seed 1",0.537906,0.539289,,

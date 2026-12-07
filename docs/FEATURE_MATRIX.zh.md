@@ -66,9 +66,9 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F23 | 训练方式：所有资产合并成一个模型 | 5 | `pipelines.run_fold` (pooled) |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F23]` |
 | F24 | 训练方式：合并，并加入资产标识和资产内标准化特征 | 5 | `pipelines.run_fold` (pooled_ids) |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F24]` |
 | F25 | 留一资产实验（用 16 个资产训练，测第 17 个） | 6 | `pipelines.run_loao` |  | RQ3 | Claude | 已完成（待复核） | commit tagged `[F25]` |
-| F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` |  | RQ1-RQ4 | Claude | 已完成（待复核） | commit tagged `[F26]` |
-| F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` |  | RQ5 | Claude | 已完成（待复核） | commit tagged `[F27]` |
-| F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` |  | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
+| F26 | 回归指标：MAE、log 波动率 RMSE、相对基线的样本外 R²、QLIKE、秩相关 | 7 | `evaluation.regression_metrics` | `test_evaluation`, `test_metrics_reference` | RQ1-RQ4 | Claude | 已完成（待复核） | commit tagged `[F26]` |
+| F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` | `test_evaluation`, `test_metrics_reference` | RQ5 | Claude | 已完成（待复核） | commit tagged `[F27]` |
+| F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` | `test_evaluation`; `scripts/verify_evaluation.py` | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
 | F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
 | F30 | 报告用的表格和图 | 7, 8 | `scripts/make_tables.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F30]` |
 | F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]`; run once on 2026-12-03 as `attempt_000_first` (results in report section 8) |
