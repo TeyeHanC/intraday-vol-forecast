@@ -12,7 +12,7 @@ announced).
 
 Hard date to plan against: **report and code ready by 12/7**, because the upload must be
 done before the review and the upload deadline has not been announced (QUESTIONS I1).
-Last updated: 2026-12-02.
+Last updated: 2026-12-07.
 
 ## Milestones
 
@@ -23,8 +23,8 @@ Last updated: 2026-12-02.
 | M2 | Targets (RV, log RV, top-decile label), walk-forward folds with gap, leakage tests | 12/3 | | DONE 12/2 |
 | M3 | Feature groups: price/volatility, activity, quote/liquidity, calendar, cross-asset | 12/4 | Claude | DONE 12/2 (needs review) |
 | M4 | Models: historical baseline, Ridge, Lasso, XGBoost; three training pipelines | 12/5 | Claude | DONE 12/2 (needs review) |
-| M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | Claude | WIP (code done; validation runs in progress) |
-| M6 | Report draft with tables, figures, concept explanations | 12/6 | Claude | WIP (skeleton and concepts written) |
+| M5 | Evaluation: all metrics, slices, leave-one-asset-out, classification | 12/6 | Claude | DONE 12/3 (222 validation runs); metrics, slices and the baseline's numbers recomputed independently 12/7 (needs review) |
+| M6 | Report draft with tables, figures, concept explanations | 12/6 | Claude | DONE (paper version `c2dca33` in team review on Overleaf; every number checked against the saved tables 12/7) |
 | M7 | Final run on the untouched July test set, freeze results | 12/7 | | OPEN (needs the team's frozen choices) |
 | M8 | Clean repo, README run instructions, upload, rehearse the review | 12/7 | | WIP (README and run_all.sh done) |
 | M9 | Independent review (Codex, 5 blockers + 9 other findings), fixes F36-F42, second review (11 new findings), fixes F43-F49, full rerun of the validation runs | 12/3 | Claude | WIP (three review rounds handled and pushed; validation rerun pending; fourth review optional) |
@@ -67,8 +67,8 @@ changes here as modules land.
 | 7 | QLIKE, rank correlation | `evaluation.py` | DONE (needs review) |
 | 7 | PR-AUC, recall in top decile, calibration | `evaluation.py` | DONE (needs review) |
 | 7 | Results by asset, horizon, time of day, market regime | `evaluation.py` | DONE (needs review) |
-| 8 | Four findings answered in the report | `reports/` | WIP (report draft; results filled after validation runs) |
-| all | Research and explain the marked concepts | QUESTIONS section C, `reports/` | WIP (explanations drafted in `reports/report.md` section 6) |
+| 8 | Four findings answered in the report | `reports/report.md` sections 1 and 7 | DONE |
+| all | Research and explain the marked concepts | QUESTIONS section C, `reports/report.md` section 6 (equations (5)-(10)) | DONE |
 
 ## Suggested workstreams for five people
 
@@ -100,3 +100,4 @@ Everyone writes up the part they own and must be able to explain it in the revie
 | 2026-12-03 | Final choice frozen (D20): XGBoost, pooled+ids, all predictors at H = 5, 15, 30; classifier XGBoost pooled+ids; file `reports/final_choice.json` committed before the July test. The test itself is run once by an independent runner (`docs/CODEX_FINAL_RUN_PROMPT.md`) and has NOT been run yet. |
 | 2026-12-03 | The final July test was run ONCE by an independent runner (`attempt_000_first`, commit d077873, 10 minutes, no rerun): R2 0.494 / 0.540 / 0.710 at H = 5 / 15 / 30 against the baseline's 0 (validation 0.476 / 0.538 / 0.702); classifier PR-AUC 0.51 / 0.62 / 0.63 against 0.26 / 0.34 / 0.33. Report section 8 filled. Any further look at July needs a team decision (INV5). |
 | 2026-12-03 | Independent read-through of the report (`docs/reviews/codex_report_read_2026-12-03.md`: 0 blockers, 5 major, 11 minor, 1 nit). Row F65. We checked the main findings against the saved files and accepted them: the holdout note now states the 3.28-point strict-retention change and that the profile comparison cannot prove independence; QLIKE mechanism corrected; H = 30 fold-3 winner corrected; strict-window sensitivity reported (new caution 4); new table `regime_open_overlap.csv`. Response: `docs/reviews/response_report_read_2026-12-03.md`. |
+| 2026-12-07 | Evaluation rows F26-F28 recomputed independently (note `docs/reviews/verification_2026-12-07.md`). `scripts/verify_evaluation.py` rebuilds targets, baseline, labels and regimes from the raw files with code that shares nothing with `src/` and reproduces the baseline's numbers in the tables (identical row counts in every slice, values to six decimals); `tests/test_metrics_reference.py` checks the metrics against numpy-only references (88 cases). 60 of the 222 validation runs were repeated on a second machine: baseline identical, Lasso to six decimals, Ridge within 0.0005 of R2 in a fold (single-precision solve at small alpha), XGBoost within 0.003 with another tuned depth in 3 of 12 fits; on one machine a repeat is identical. Consequence for RQ1 and D20: the 0.001 lead of XGBoost at H = 5 and 15 is the size of its own run-to-run variation. Paper version of the report (`c2dca33`) checked number by number: no discrepancy; added the run-to-run variation (4.1), AP by validation month (4.4), tuning stability (Appendix A) and the check itself (Reproducibility). New Figure S11 (`scripts/plot_model_gap.py`) plots XGBoost minus the best linear model by month with the repeated fits, because R2 bars of the models cannot be told apart (a log axis would not separate them either). RP13, RP15, RP16 and RP17 handled (F65). Still open: the decision confirmations (F66) and a review of F26-F28 by a person. The final July test was not touched. |
