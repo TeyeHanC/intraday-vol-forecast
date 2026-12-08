@@ -125,7 +125,7 @@ Figure 2 compares validation error ratios and magnifies the differences across h
 
 ![Validation squared-error ratios and differences from the best linear model](overleaf/figures/benchmark.png)
 
-**Figure 2. Validation model comparison on shared scoring rows.** (a) Squared-error ratios, equal to $1-R^2_{OOS}$, use a logarithmic axis; the benchmark is 1 and lower is better. (b) A magnified difference view compares pooled XGBoost with identifiers against the best linear configuration at each horizon. These are descriptive differences without uncertainty intervals. [Vector figure](overleaf/figures/benchmark.pdf).
+**Figure 2. Forecasting gains in walk-forward validation.** (a) Squared-error ratios relative to historical persistence ($1-R^2_{OOS}$), on a logarithmic axis, with each interval bar extending from the model ratio to the baseline of 1, for pooled models with asset identifiers. (b) XGBoost with identifiers minus the best linear configuration selected from the four-fold summary: per-asset Lasso at 5 and 15 minutes, Ridge with identifiers at 30 minutes. Grey bars show March–June from top to bottom within each horizon; teal bars and printed values show the pooled-row result, not the mean monthly difference. Differences are in percentage points of R². Monthly bars are descriptive, not confidence intervals. [Vector figure](overleaf/figures/benchmark.pdf).
 
 ### 4.2 Feature ablation and cross-asset transfer
 

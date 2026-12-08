@@ -1,45 +1,125 @@
-"""Regenerate paper comparison from archived validation tables, without fitting."""
+"""Paper Figure 2 and sweep figures, rendered from archived results (no refits).
+
+Design rationale and references: docs/reviews/figure2_design_2026-12-08.md.
+"""
 from pathlib import Path
+import shutil
+
 import matplotlib
-matplotlib.use('Agg')
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 import numpy as np
 import pandas as pd
+
 ROOT = Path(__file__).resolve().parents[1]
+COLORS = {"ridge": "#426C99", "lasso": "#C58039", "xgb": "#087E80"}
+HORIZONS = (5, 15, 30)
+
+
+def comparison_data(summary, folds):
+    """Use the same fixed linear configuration in each monthly comparison.
+
+    It is selected by the all-fold summary, not reselected within each month.
+    Aggregate R² is read from the pooled-row result, not averaged over folds.
+    """
+    rows = []
+    for h in HORIZONS:
+        sub = summary[summary.H == h]
+        best = sub[sub.model.isin(["ridge", "lasso"])].sort_values("r2_oos").iloc[-1]
+        xgb = sub[(sub.model == "xgb") & (sub.pipeline == "pooled_ids")].iloc[0]
+        f = folds[folds.H == h]
+        x = f[(f.model == "xgb") & (f.pipeline == "pooled_ids")].set_index("fold")
+        linear = f[(f.model == best.model) & (f.pipeline == best.pipeline)].set_index("fold")
+        keys = [f"fold{i}" for i in range(1, 5)]
+        if set(x.index) != set(keys) or set(linear.index) != set(keys):
+            raise ValueError("Figure 2 requires all four matched validation folds")
+        rows.append({"H": h, "linear_model": best.model, "linear_pipeline": best.pipeline,
+                     "aggregate_pp": 100 * (xgb.r2_oos - best.r2_oos),
+                     "monthly_pp": 100 * (x.loc[keys, "r2_oos"] - linear.loc[keys, "r2_oos"]).to_numpy()})
+    return rows
+
+
+def plot_comparison(summary, folds, destination):
+    rows = comparison_data(summary, folds)
+    style = {"font.family": "DejaVu Sans", "font.size": 8.5, "axes.labelsize": 8.5,
+             "xtick.labelsize": 8, "ytick.labelsize": 9, "axes.linewidth": .6,
+             "text.color": "#24323D", "axes.labelcolor": "#24323D",
+             "xtick.color": "#58636C", "ytick.color": "#24323D",
+             "pdf.fonttype": 42, "ps.fonttype": 42, "savefig.facecolor": "white"}
+    with plt.rc_context(style):
+        fig, (left, right) = plt.subplots(1, 2, figsize=(7.25, 3.65), gridspec_kw={"width_ratios": [1, 1.18]})
+        fig.subplots_adjust(left=.085, right=.92, bottom=.20, top=.73, wspace=.47)
+        for ax in (left, right):
+            ax.set_ylim(-.52, 2.52)
+            ax.spines[["top", "right", "left"]].set_visible(False)
+            ax.spines["bottom"].set_color("#BAC2C7")
+            ax.tick_params(axis="y", length=0, pad=8)
+            ax.tick_params(axis="x", length=3)
+            ax.set_axisbelow(True)
+            ax.grid(axis="x", color="#E8ECEF", linewidth=.65)
+            for y in (0, 1, 2):
+                ax.axhline(y, color="#F0F2F3", linewidth=.65, zorder=0)
+        for ax, letter, title in [(left, "a", "Gains over persistence"), (right, "b", "Gains over the best linear model")]:
+            ax.text(-.02, 1.32, letter, transform=ax.transAxes, fontsize=12, fontweight="bold")
+            ax.text(.075, 1.32, title, transform=ax.transAxes, fontsize=9.5, fontweight="bold")
+        left.set_xscale("log")
+        left.set_xlim(.265, 1.08)
+        left.xaxis.set_major_locator(FixedLocator([.3, .5, .7, 1.0]))
+        left.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{x:.1f}"))
+        left.xaxis.set_minor_locator(FixedLocator([]))
+        left.xaxis.set_minor_formatter(NullFormatter())
+        left.axvline(1, color="#9AA4AC", linestyle=(0, (3, 3)), linewidth=.9)
+        left.text(1, 2.50, "Baseline", ha="center", va="bottom", fontsize=7.5, color="#67747E")
+        left.set_yticks([2, 1, 0], ["5 min", "15 min", "30 min"])
+        left.set_xlabel("Error ratio · log scale\nLower ratio = longer bar", labelpad=10)
+        for model, offset in zip(COLORS, [.17, 0, -.17]):
+            s = summary[(summary.model == model) & (summary.pipeline == "pooled_ids")].set_index("H")
+            values = 1 - s.loc[list(HORIZONS), "r2_oos"].to_numpy()
+            if not np.all(np.isfinite(values) & (values > 0)):
+                raise ValueError("Log-scale error ratios must be finite and positive")
+            left.barh(np.array([2, 1, 0]) + offset, 1-values, left=values, height=.135,
+                      color=COLORS[model], edgecolor="none", zorder=3)
+        left.legend([Patch(facecolor=COLORS[m], edgecolor="none") for m in COLORS],
+                    ["Ridge", "Lasso", "XGBoost"], loc="lower left", bbox_to_anchor=(-.05, 1.13), ncol=3,
+                    frameon=False, handletextpad=.25, columnspacing=.65, fontsize=7.5)
+        right.set_xlim(-.85, 1.65)
+        right.set_xticks([-.5, 0, .5, 1, 1.5])
+        right.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.1f}"))
+        right.axvline(0, color="#78868F", linestyle=(0, (3, 3)), linewidth=.9)
+        right.set_yticks([2, 1, 0], ["5 min", "15 min", "30 min"])
+        right.set_xlabel("Difference in R² · percentage points\nPositive favors XGBoost", labelpad=10)
+        right.legend([Patch(facecolor="#BAC4CB", edgecolor="none"), Patch(facecolor=COLORS['xgb'], edgecolor="none")],
+                     ["Individual months", "All folds"], loc="lower left", bbox_to_anchor=(-.04, 1.13), ncol=2,
+                     frameon=False, handletextpad=.4, columnspacing=.9, fontsize=7.5)
+        for row, y in zip(rows, [2, 1, 0]):
+            right.barh(y + np.array([.28, .14, 0, -.14]), row["monthly_pp"], height=.085,
+                       color="#BAC4CB", edgecolor="none", zorder=3)
+            right.barh(y-.32, row["aggregate_pp"], height=.12, color=COLORS['xgb'],
+                       edgecolor="none", zorder=4)
+            right.annotate(f'{row["aggregate_pp"]:+.3f}', (row["aggregate_pp"], y-.32),
+                           xytext=(5, 0), textcoords="offset points", ha="left", va="center",
+                           fontsize=8.5, color=COLORS['xgb'], fontweight="bold")
+        destination.mkdir(parents=True, exist_ok=True)
+        fig.savefig(destination / "benchmark.pdf", metadata={"CreationDate": None, "ModDate": None})
+        fig.savefig(destination / "benchmark.png", dpi=240)
+        plt.close(fig)
+
+
 def main():
-    d = pd.read_csv(ROOT/'reports/results/tables/e1_summary.csv')
-    fig, axes = plt.subplots(2, 1, figsize=(9, 7), constrained_layout=True)
-    colors = dict(ridge='#377eb8', lasso='#d97823', xgb='#148878')
-    for model, offset in zip(colors, [-.15, 0, .15]):
-        s=d[(d.model==model)&(d.pipeline=='pooled_ids')].sort_values('H')
-        x=np.arange(3)+offset
-        axes[0].scatter(x,1-s.r2_oos,label=model,color=colors[model],s=55)
-        for xx, yy in zip(x,1-s.r2_oos): axes[0].annotate(f'{yy:.4f}',(xx,yy),xytext=(0,8 if model!='lasso' else -15),textcoords='offset points',ha='center',fontsize=8)
-    axes[0].set_yscale('log'); axes[0].axhline(1,color='gray',ls='--',label='historical baseline')
-    axes[0].set_ylabel('Squared-error ratio (log axis; lower is better)')
-    axes[0].set_title('(a) Pooled models with identifiers: SSE(model) / SSE(baseline)')
-    axes[0].set_xticks(range(3),['5 min','15 min','30 min']); axes[0].legend(ncol=4,fontsize=9)
-    for i,h in enumerate([5,15,30]):
-        sub=d[d.H==h]; best=sub[sub.model.isin(['ridge','lasso'])].sort_values('r2_oos').iloc[-1]
-        xgb=sub[(sub.model=='xgb')&(sub.pipeline=='pooled_ids')].iloc[0]
-        delta=xgb.r2_oos-best.r2_oos
-        axes[1].scatter(i,delta,color=colors['xgb'],s=65)
-        axes[1].annotate(f'{delta:+.5f}\nvs {best.model}, {best.pipeline}',(i,delta),xytext=(0,10),textcoords='offset points',ha='center',fontsize=9)
-    axes[1].axhline(0,color='gray',ls='--'); axes[1].set_ylim(-.001,.012)
-    axes[1].set_xlim(-.5,2.5); axes[1].set_xticks(range(3),['5 min','15 min','30 min'])
-    axes[1].set_ylabel('Difference in benchmark-relative R²')
-    axes[1].set_title('(b) XGBoost with identifiers minus the best linear configuration')
-    for ax in axes: ax.grid(axis='y',alpha=.2)
-    dest=ROOT/'reports/overleaf/figures'; dest.mkdir(parents=True,exist_ok=True)
-    fig.savefig(dest/'benchmark.pdf', metadata={'CreationDate': None, 'ModDate': None}); fig.savefig(dest/'benchmark.png',dpi=180); plt.close(fig)
-    # These are explicitly archived sweep results, not current refits.
+    dest = ROOT / "reports/overleaf/figures"
+    plot_comparison(pd.read_csv(ROOT / "reports/results/tables/e1_summary.csv"),
+                    pd.read_csv(ROOT / "reports/results/tables/e1_by_fold.csv"), dest)
+    # Explicitly archived sweep results; no current-refit claim.
     import make_tables as mt
     mt.FIGS = dest
     mt.style()
     mt.fig_sweeps(archived=True)
-    import shutil
-    shutil.copy2(dest/'fig8_regularization.png', dest/'s08.png')
-    shutil.copy2(dest/'fig9_xgboost_sweeps.png', dest/'s09.png')
-    (dest/'fig8_regularization.png').unlink()
-    (dest/'fig9_xgboost_sweeps.png').unlink()
-if __name__=='__main__': main()
+    for source, target in [("fig8_regularization.png", "s08.png"), ("fig9_xgboost_sweeps.png", "s09.png")]:
+        shutil.copy2(dest / source, dest / target)
+        (dest / source).unlink()
+
+
+if __name__ == "__main__":
+    main()
