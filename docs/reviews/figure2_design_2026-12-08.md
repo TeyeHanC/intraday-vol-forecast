@@ -33,3 +33,5 @@ Comparable papers examined:
 XGBoost relative MSE reductions are 1.35435%, 0.65717%, and 2.99170%; Lasso reductions are -0.02939%, -0.40139%, and -1.07900%. These are descriptive archived validation results, not refits or new July evaluations.
 
 Validation: four focused tests passed; pdfLaTeX compiled 17 pages without undefined references or overfull boxes.
+
+Overleaf recompiled successfully; downloaded source matches both updated local files byte-for-byte. PR #7.
