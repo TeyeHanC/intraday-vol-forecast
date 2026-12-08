@@ -1,0 +1,201 @@
+{
+  "baseline_commit": "399ae2f",
+  "review_base_commit": "6aa4b5d",
+  "python": "3.11.6",
+  "libraries": "pandas=3.1.2;numpy=2.4.6;scikit-learn=1.9.1;xgboost=3.2.0;pyarrow=26.0.1;scipy=1.17.1",
+  "data_version": "ece9652b5d",
+  "raw_sha256": {
+    "ABR.csv": "b133711e42c577882d0a9d0862f359e29825a3374e127de54036270707be8b85",
+    "AMZN.csv": "175dd9af72480b5875861fe0d3909b707628018c0a43ed98191ec7c981b6f928",
+    "ASML.csv": "2aaaa9c021e2a4b03ff10c813b3be5ac101d8824018846bb51df07501bd82d41",
+    "BA.csv": "d052fc4b808bbd81757e0e6052f4d8e2c47211bce384df917cb85779406d8c50",
+    "COIN.csv": "26c192bdd06743697a0569c48f9001fa478a50f1250764b6c5f5d029fe829119",
+    "GS.csv": "baabc207a1ea231bcef60aee6038370ac97cce0bce1e6e633dc9989af0a51557",
+    "NET.csv": "7ad177499e7ff21e0c3a192a4110bc369e504f1213cc09c8121886b49f2bd8ea",
+    "NFLX.csv": "52adb1008e7d1b3722f60dafee7a7d8e6a2300bb77c61b9bc3ed3591187c5403",
+    "NIO.csv": "3fdd71ce908d8f94ae353218fc3335524b8e96bbe06b25a7168a3736af5f81c0",
+    "NKE.csv": "c3cdad442b7747b4c21e7d5dff74c8a0cb755703207dbf9ef3d1b6e1301ebd67",
+    "NVDA.csv": "ff57c28cadb91ed750297d0f730c0f6e1dd69e9117375cf689c9755f5faf3b4d",
+    "TGP.csv": "92a4125f36ed2b62fb677929f70a1c11f7c05afc9fe9eb7dd8278fa1cefc922f",
+    "TSLA.csv": "522c08b5068debc28280b14bdc3c7500a351c5060dcc99b40d95ed2576009a83",
+    "UAL.csv": "d79d35d71914f46edee91a3fa6371567ae9578544f9c0ce3389af21b6713f230",
+    "UBS.csv": "643646393a2a2111413f55d53f546690c7d796dbc720ca9d192e1c4c5027b253",
+    "USX.csv": "6277607bddf4481a88a1a514696359e662f6e1e49572be7645e0fcee6a7e26ef",
+    "ZNGA.csv": "3ee95da025615c5666ccfd6ef092040110cd504639e4a63d9e6d3600e082ba90"
+  },
+  "stage": "dev; timestamps before 2021-07-01",
+  "assets": [
+    {
+      "asset": "ABR",
+      "grid_rows": 40950,
+      "valid_H5": 40320,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 39270,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 37695,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "AMZN",
+      "grid_rows": 48360,
+      "valid_H5": 47616,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 46376,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 44516,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "ASML",
+      "grid_rows": 40950,
+      "valid_H5": 40320,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 39270,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 37695,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "BA",
+      "grid_rows": 45630,
+      "valid_H5": 44928,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 43758,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42003,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "COIN",
+      "grid_rows": 21450,
+      "valid_H5": 20885,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 20335,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 19510,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "GS",
+      "grid_rows": 45630,
+      "valid_H5": 44928,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 43758,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42003,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "NET",
+      "grid_rows": 48360,
+      "valid_H5": 47612,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 46372,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 44512,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "NFLX",
+      "grid_rows": 40950,
+      "valid_H5": 40319,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 39269,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 37694,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "NIO",
+      "grid_rows": 46410,
+      "valid_H5": 45696,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 44506,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42721,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "NKE",
+      "grid_rows": 46410,
+      "valid_H5": 45696,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 44506,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42721,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "NVDA",
+      "grid_rows": 48360,
+      "valid_H5": 47616,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 46376,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 44516,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "TGP",
+      "grid_rows": 40950,
+      "valid_H5": 40320,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 39270,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 37695,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "TSLA",
+      "grid_rows": 48360,
+      "valid_H5": 47616,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 46376,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 44516,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "UAL",
+      "grid_rows": 45630,
+      "valid_H5": 44928,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 43758,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42003,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "UBS",
+      "grid_rows": 40950,
+      "valid_H5": 40320,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 39270,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 37695,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "USX",
+      "grid_rows": 48360,
+      "valid_H5": 47616,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 46376,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 44516,
+      "nonfinite_rejected_H30": 0
+    },
+    {
+      "asset": "ZNGA",
+      "grid_rows": 46410,
+      "valid_H5": 45696,
+      "nonfinite_rejected_H5": 0,
+      "valid_H15": 44506,
+      "nonfinite_rejected_H15": 0,
+      "valid_H30": 42721,
+      "nonfinite_rejected_H30": 0
+    }
+  ],
+  "model_refits": false,
+  "july_rescored": false
+}

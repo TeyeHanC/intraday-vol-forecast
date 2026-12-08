@@ -1,0 +1,70 @@
+\clearpage
+\section{Supplementary figures}
+\setcounter{figure}{0}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theHfigure}{supplement.\arabic{figure}}
+The figures below provide the detailed views referenced in the Results and in Appendix A.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s01.png}
+\caption{Model and pipeline comparison. Benchmark-relative out-of-sample R\textsuperscript{2} for Ridge, Lasso, and XGBoost under the three training pipelines, across the four development folds.}
+\label{fig:supp-1}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s02.png}
+\caption{Error by time of day. Half-hour log-volatility RMSE for historical persistence, pooled Lasso with identifiers, and pooled XGBoost with identifiers, across the development folds.}
+\label{fig:supp-2}
+\end{figure}
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s03.png}
+\caption{Performance by equity. Asset-level XGBoost performance at 15 minutes and pooled-with-identifiers performance across all forecast horizons in development.}
+\label{fig:supp-3}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s04.png}
+\caption{Market-volatility regime. Benchmark-relative development R\textsuperscript{2} by training-defined market-volatility regime, horizon, and model for the pooled-with-identifiers pipeline.}
+\label{fig:supp-4}
+\end{figure}
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s05.png}
+\caption{Trade, quote, and peer ablation. Development R\textsuperscript{2} for trade-only, trade-plus-quote, and all predictors, for pooled Lasso and XGBoost with identifiers.}
+\label{fig:supp-5}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s06.png}
+\caption{High-volatility classification. Precision--recall and probability calibration for the 15-minute development comparison. Historical volatility appears as a ranking score.}
+\label{fig:supp-6}
+\end{figure}
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s07.png}
+\caption{Leave-one-asset-out transfer. Asset-level 15-minute R\textsuperscript{2} in June. The comparison uses plain pooled fits with the asset present or excluded from training.}
+\label{fig:supp-7}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s08.png}
+\caption{Regularization sweep. June 15-minute validation RMSE versus the penalty for Ridge and Lasso, with the count of active Lasso predictors.}
+\label{fig:supp-8}
+\end{figure}
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s09.png}
+\caption{XGBoost sensitivity sweep. One-at-a-time June 15-minute validation RMSE sweeps and the base configuration trajectory as trees are added. Parameter axes use their numeric values; learning rate and child weight use log axes, and penalty axes use a symmetric log scale with a linear region through zero.}
+\label{fig:supp-9}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/s10.png}
+\caption{Rolling-window bundles. Short, base, and long predictor bundles in the 15-minute development comparison for pooled Lasso and XGBoost with identifiers.}
+\label{fig:supp-10}
+\end{figure}

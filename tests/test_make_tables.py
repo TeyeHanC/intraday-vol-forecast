@@ -96,3 +96,54 @@ def test_reset_outputs_removes_the_old_summary_tables_and_stamp(tmp_path, monkey
     assert not (results / "summary.md").exists() and not (results / "tables" / "VERSION.txt").exists()
     assert not (results / "tables" / "e1_summary.csv").exists() and not (figs / "fig1.png").exists()
     assert (results / "tables" / "keep.txt").exists()
+
+def test_no_runs_preserves_existing_publication(tmp_path, monkeypatch):
+    marker = tmp_path/'VERSION.txt'
+    marker.write_text('published')
+    monkeypatch.setattr(mt, 'TABLES', tmp_path)
+    monkeypatch.setattr(mt, 'load_all', lambda: {})
+    with pytest.raises(RuntimeError, match='preserved'): mt.main()
+    assert marker.read_text() == 'published'
+
+def test_failed_build_restores_previous_generation(tmp_path, monkeypatch):
+    tables=tmp_path/'tables'; tables.mkdir()
+    figs=tmp_path/'figs'; figs.mkdir()
+    marker=tables/'VERSION.txt'; marker.write_text('old')
+    csv=tables/'e1_summary.csv'; csv.write_text('old table')
+    monkeypatch.setattr(mt, 'TABLES', tables)
+    monkeypatch.setattr(mt, 'FIGS', figs)
+    monkeypatch.setattr(runs, 'RESULTS_DIR', tmp_path)
+    monkeypatch.setattr(mt, 'load_all', lambda: {'one': 1})
+    monkeypatch.setattr(mt, 'expected_specs', lambda select: {'one'})
+    def broken(data):
+        mt.reset_outputs()
+        csv.write_text('partial')
+        (figs/'fig_new.png').write_text('partial')
+        raise ValueError('failed generation')
+    monkeypatch.setattr(mt, 'build_outputs', broken)
+    with pytest.raises(ValueError, match='failed generation'): mt.main()
+    assert marker.read_text() == 'old' and csv.read_text() == 'old table'
+    assert not (figs/'fig_new.png').exists()
+
+def test_publication_marker_is_restored_last(tmp_path, monkeypatch):
+    tables=tmp_path/'tables'; tables.mkdir()
+    figs=tmp_path/'figs'; figs.mkdir()
+    for path in [tables/'VERSION.txt', tables/'e1.csv', tmp_path/'summary.md']:
+        path.write_text('old')
+    monkeypatch.setattr(mt, 'TABLES', tables)
+    monkeypatch.setattr(mt, 'FIGS', figs)
+    monkeypatch.setattr(runs, 'RESULTS_DIR', tmp_path)
+    monkeypatch.setattr(mt, 'load_all', lambda: {'one': 1})
+    monkeypatch.setattr(mt, 'expected_specs', lambda select: {'one'})
+    def fail(data):
+        mt.reset_outputs()
+        raise ValueError('fail')
+    monkeypatch.setattr(mt, 'build_outputs', fail)
+    copied=[]
+    original=mt.shutil.copy2
+    def copy(src, dest):
+        copied.append(Path(dest))
+        return original(src, dest)
+    monkeypatch.setattr(mt.shutil, 'copy2', copy)
+    with pytest.raises(ValueError): mt.main()
+    assert copied[-1] == tables/'VERSION.txt'

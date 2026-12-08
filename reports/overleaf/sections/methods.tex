@@ -1,0 +1,84 @@
+\section{Methods}
+
+\subsection{Predictors}
+
+The base specification uses 98 predictors before adding asset indicators. Ninety-seven are computed from the bars. The remaining predictor measures volume relative to the asset's typical activity in the same five-minute time-of-day bucket.
+
+\par\medskip
+\noindent\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}X@{}}
+\toprule
+\textbf{Group} & \textbf{Examples} \\
+\midrule
+Prices and volatility & Current and trailing log returns, past RV, high--low range scaled by the current price, distances from recent extrema, and ratios of past volatility windows \\
+Trading activity & Volume, value, tick counts, rolling totals and averages, volume acceleration, and trade-gap flags \\
+Quotes and liquidity & Relative bid--ask spread, changes and rolling spread statistics, midpoint returns and RV, quote-side activity imbalances, and quote age \\
+Calendar & Minutes from open and to close, intraday harmonics, and day of week \\
+Peer assets & Mean contemporaneous return and log of mean past RV across available peers, excluding the forecast asset \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\par\medskip
+
+
+For ask \(A_t\), bid \(B_t\), and midpoint \(M_t=(A_t+B_t)/2\), the relative spread is \((A_t-B_t)/M_t\). The feature expresses this difference in basis points. The rolling range is the highest high minus the lowest low in the trailing window. Near the open the feature calculations use the available within-session bars, and a clock-time predictor indicates proximity to the open. A training row's time-of-day volume baseline uses strictly earlier fit days. Scored rows use the baseline estimated over the fit block. At least 25 eligible rows are required in the asset and time bucket. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/docs/FEATURE_MATRIX.md#b-predictor-group-matrix}{Predictor definitions}
+
+\subsection{Benchmark and learned models}
+
+The historical-volatility benchmark forecasts the next \(H\) minutes from the preceding \(H\) minutes. Let \(\mathcal{I}_{t,H}\) index the \(k\) available returns in that trailing window. On eligible rows its forecast is
+
+\begin{equation}
+\widehat y^{\mathrm{base}}_{t,H}
+=\log\!\left(\sqrt{\frac{H}{k}\sum_{i\in\mathcal{I}_{t,H}}r_i^2}+\varepsilon\right),
+\qquad 1\leq k\leq H.
+\label{eq:definition-2}
+\end{equation}
+
+Here \(H/k\) rescales the sum of squared returns when fewer than \(H\) returns are available. The full-window sensitivity isolates rows where the benchmark has all \(H\) returns. The historical log-RV forecast also serves as a ranking score for classification.
+
+Ridge and Lasso use the same linear predictor \(\widehat y=b_0+\sum_k b_k z_k\), with median imputation followed by standardization. For residuals \(e_i=y_i-\widehat y_i\), the objectives are
+
+\begin{equation}
+\mathrm{Ridge}:\quad \sum_i e_i^2+\alpha\sum_k b_k^2,
+\qquad
+\mathrm{Lasso}:\quad \frac{1}{2n}\sum_i e_i^2+\alpha\sum_k |b_k|.
+\label{eq:definition-3}
+\end{equation}
+
+Ridge shrinks the fitted coefficients toward zero, and Lasso can set them exactly to zero. XGBoost fits an additive sequence of regression trees, \(\widehat y=b+\eta\sum_{m=1}^M f_m(x)\), where \(b\) is the initial score, \(\eta=0.05\) is the learning rate, and the leaf-weight L2 penalty is 1 in the main model. The secondary classification comparison uses regularized logistic regression and XGBoost with the pooled asset-identifier pipeline \citep{chen2016xgboost}.
+
+\subsection{Pooling and temporal validation}
+
+We compare three training pipelines. The \textbf{per-asset} pipeline fits a model for each equity and skips assets with fewer than 2,000 training rows. The \textbf{pooled} pipeline shares one model across equities and omits explicit asset identifiers and per-asset standardization. The \textbf{pooled with identifiers} pipeline adds asset indicators and standardizes selected price, activity, quote, and peer predictors within each asset using fit-row statistics. Calendar variables and the trade-missing flag retain their original encoding. In the leave-one-asset-out analysis, the model is fit on 16 equities and peer features are rebuilt without the held-out stock. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/src/intraday/pipelines.py}{Pipeline implementation}
+
+Figure~\ref{fig:workflow} summarizes the experimental workflow. The four outer folds train on January--February, January--March, January--April, and January--May. Their corresponding validation months are March, April, May, and June. A 30-minute gap separates the fit and score periods and covers the longest target horizon. Hyperparameters are selected with a time split inside each training fold. Approximately the earliest 80\% of eligible training days fit the candidates with their own preprocessing and thresholds, and the remaining days score them. Within these time-separated blocks, candidate fits use a seeded random subsample of at most 100,000 rows for regression and 150,000 for classification. XGBoost also caps the inner validation block at the same limit; linear models score the full inner validation block. These subsamples do not mix training and validation periods. The selected configuration is refit on all eligible rows in the outer training period. Regression tuning minimizes inner-block RMSE. Ridge and Lasso tune the penalty strength, and XGBoost tunes depth and minimum child weight, using early stopping to choose the tree count. Logistic regression selects regularization using inner-block AP. The XGBoost classifier selects its tree count by inner-block log loss. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/src/intraday/validation.py}{Validation and tuning implementation}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/src/intraday/models.py}{model implementation}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=.82\textheight,keepaspectratio]{figures/workflow.pdf}
+\caption{Study workflow and evaluation. Panels A--D describe the minute bars, forecast outcomes, predictor groups, and learners. The candlesticks in A are schematic. Panel E shows the repeated development loop and the separate final evaluation. Panels F--H give the fold schedule and the saved scores for the pooled XGBoost model with asset identifiers. The July estimates are from the single evaluation of the frozen configuration.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Comparisons and evaluation metrics}
+
+Within each comparison group, fold, and horizon, metrics use the intersection of scorable asset--minute rows across all compared models and the benchmark. The intersection differs across experiments. At 15 minutes, the main regression comparison contains 528,084 rows, feature and window comparisons contain 532,711, and the June-only sweeps contain 137,631. \href{https://github.com/TeyeHanC/intraday-vol-forecast/tree/main/reports/results/tables}{Validation result tables}
+
+On the log-volatility scale we report mean absolute error (MAE), root mean squared error (RMSE), and benchmark-relative out-of-sample \(R^2\):
+
+\begin{equation}
+R^2_{\mathrm{OOS}}=1-\frac{\sum_i(y_i-\widehat y_i)^2}
+{\sum_i(y_i-\widehat y^{\mathrm{base}}_i)^2}.
+\label{eq:definition-4}
+\end{equation}
+
+The benchmark has \(R^2_{\mathrm{OOS}}=0\) when the denominator is positive. Spearman correlation compares the ranks of realized and predicted log volatility. QLIKE evaluates variance forecasts, \(v/h-\log(v/h)-1\), where \(v=RV^2\) and \(h=\max(\exp(\widehat y)-\varepsilon,0)^2\). Both variances are floored at \(10^{-12}\). Very small forecasts of non-negligible realized variance can dominate this loss. The usual robustness result assumes a conditionally unbiased variance proxy \citep{patton2011proxies}.
+
+Classification metrics include average precision (AP), ROC-AUC, and recall and precision at a 10\% flag budget. AP summarizes the precision--recall curve and its no-skill reference is the positive prevalence. The budget selects about 10\% of the scored rows with the highest model scores within the evaluation slice. It is distinct from the fit-period RV threshold that defines the outcome. Tied scores are resolved in timestamp and asset order. Probability forecasts are evaluated with the Brier score (mean squared probability error) and the expected calibration error (ECE) across up to ten probability-quantile bins. The historical score has no probability calibration metrics. Market-volatility regimes use training terciles of the cross-asset mean past RV, separately by fold and horizon. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/src/intraday/evaluation.py}{Metric definitions}
+
+\subsection{Final scoring protocol and prior exposure}
+
+The final protocol froze one model, pipeline, and feature set per horizon in a recorded configuration. The selected regression model and classifier both used XGBoost with asset identifiers and the full feature set. An independent runner fit on January--June and scored July in a single recorded attempt. The figure and final tables use that attempt's stored results. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/final_choice.json}{Frozen configuration}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/final/attempt_000_first/COMPLETE.json}{run record}
+
+The earliest data and target profiles included July and some August records. The team saw aggregate coverage and shares of near-zero targets and retained rows, and those summaries informed the discussion of the epsilon and carry-forward policies. Before the final attempt there were no July forecasts or July scores, and July observations were never used for fitting. Development profiles and experiments were rebuilt using the pre-July data. The rebuilt profiles support the same qualitative sparsity diagnosis, with strict-window retention changing by as much as 3.28 percentage points across the old and rebuilt summaries. Those summaries do not identify the effect of prior exposure on the decisions. The single July score should therefore be interpreted under the disclosed exposure. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/docs/HOLDOUT_STORY.md}{Holdout history}

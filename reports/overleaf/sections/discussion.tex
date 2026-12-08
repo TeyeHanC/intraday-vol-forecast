@@ -1,0 +1,11 @@
+\section{Discussion}
+
+The historical benchmark and the learned models differ both in forecast form and in information available to them. The large gains over the benchmark establish the value of the learned pipelines relative to persistence in this sample. The small gaps among Ridge, Lasso, and XGBoost on shared input sets show how much smaller the observed model-family effect was. The ablation estimates incremental quote and peer value on the chosen scoring sets. They do not separately identify what proportion of the improvement over persistence was due to each predictor group.
+
+The partial-window and strict-window results show that conclusions depend on the scoring population and the construction of the baseline. A shortened history limits the historical benchmark at the open. Forward-filling makes evaluation possible for sparse names and can suppress measured variation in intervals with unobserved prices. The strict-window sensitivity retains a more liquid population, which changes the estimand as well as the rows. The study cannot resolve the source of every missing bar or establish full compliance with excluding windows that cross genuine nontrading intervals. Time of day and market-volatility regime also overlap strongly in this sample.
+
+The study covers 17 equities over part of 2021, with March--June validation and one July evaluation. Adjacent forecast windows overlap, and the report provides no dependence-aware interval estimates for model differences. The model comparisons are descriptive. QLIKE depends on the variance floor and the transformation from predicted log RV, with no retransformation bias correction. The early profiling exposure and the limited July coverage further constrain the holdout interpretation. The July result documents the performance of the frozen configuration under the observed conditions.
+
+\section{Conclusion}
+
+Across all three horizons, learned forecasts improved on the historical-volatility benchmark. The observed advantage of boosted trees over the best regularized linear models was small, and quote and peer information yielded modest additional log-scale gains. At longer horizons the opening contributed substantially to headline benchmark-relative gains. Reporting both the common-population comparison and the restricted-window evaluation makes that dependence visible.

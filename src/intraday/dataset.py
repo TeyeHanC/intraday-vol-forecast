@@ -12,6 +12,11 @@ Row timing: a row at ``t`` holds predictors from bars ``<= t`` and targets from 
 from __future__ import annotations
 
 from pathlib import Path
+from io import BytesIO
+import hashlib
+import json
+import os
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -51,13 +56,33 @@ def load_own(
     for a in assets:
         path = folder / f"own_{a}.parquet"
         if cache and path.exists() and raw_dir is None:
-            out[a] = pd.read_parquet(path)
-            continue
+            try:
+                meta = json.loads(path.with_suffix(".json").read_text())
+                payload = path.read_bytes()
+                if not isinstance(meta, dict) or hashlib.sha256(payload).hexdigest() != meta.get("sha256"):
+                    raise ValueError("cache checksum mismatch")
+                out[a] = pd.read_parquet(BytesIO(payload))
+                continue
+            except (OSError, ValueError, KeyError):
+                pass  # An incomplete or damaged cache is rebuilt from the raw data.
         grid, _ = io.load_asset(a, raw_dir, end_before=end_before)
         f = build_own_from_grid(grid, window=window)
         if cache and raw_dir is None:
             folder.mkdir(parents=True, exist_ok=True)
-            f.to_parquet(path)
+            fd, temporary = tempfile.mkstemp(dir=folder, suffix=".parquet")
+            os.close(fd)
+            tmp = Path(temporary)
+            meta_tmp = tmp.with_suffix(".json")
+            try:
+                f.to_parquet(tmp)
+                digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
+                tmp.replace(path)
+                # A reader between replacements rejects the mismatched checksum.
+                meta_tmp.write_text(json.dumps({"sha256": digest}))
+                meta_tmp.replace(path.with_suffix(".json"))
+            finally:
+                tmp.unlink(missing_ok=True)
+                meta_tmp.unlink(missing_ok=True)
         out[a] = f
     return out
 
@@ -97,6 +122,6 @@ def ablation_columns(frame: pd.DataFrame, feature_set: str = "ALL") -> list[str]
 
 
 def valid_rows(frame: pd.DataFrame, horizon: int) -> pd.Series:
-    """Rows that can be scored for horizon H: the target exists and the baseline (past RV over the
-    last H minutes) exists. Using one mask for every model keeps comparisons on the same rows."""
-    return frame[f"y_{horizon}"].notna() & frame[f"lrv_{horizon}"].notna()
+    """Rows that can be scored for horizon H: the target is finite and the baseline (past RV over the
+    last H minutes) is finite. Using one mask for every model keeps comparisons on the same rows."""
+    return np.isfinite(frame[f"y_{horizon}"]) & np.isfinite(frame[f"lrv_{horizon}"])

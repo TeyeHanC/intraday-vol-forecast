@@ -75,3 +75,8 @@ def test_predictors_do_not_use_future_bars_end_to_end():
             ok = slice(0, k - h + 1)                         # windows ending at or before bar k
             np.testing.assert_allclose(base[a][f"y_{h}"].iloc[ok], after[a][f"y_{h}"].iloc[ok], rtol=1e-8, equal_nan=True)
         assert not np.allclose(base[a]["y_5"].iloc[k - 2 : k + 3], after[a]["y_5"].iloc[k - 2 : k + 3], equal_nan=True)
+
+def test_valid_rows_rejects_infinite_targets_and_benchmarks():
+    frame = pd.DataFrame({'y_5': [0., np.inf, -np.inf, 0., 0., np.nan],
+                          'lrv_5': [0., 0., 0., np.inf, -np.inf, 0.]})
+    assert dataset.valid_rows(frame, 5).tolist() == [True, False, False, False, False, False]

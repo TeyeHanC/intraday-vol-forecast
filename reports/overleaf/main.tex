@@ -1,0 +1,36 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{microtype}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{5pt}
+\title{Forecasting Intraday Volatility from Trade and Quote Activity}
+\input{authors}
+\date{IEOR E4525 Project Report \textperiodcentered\ Fall 2026}
+\hypersetup{
+  pdftitle={Forecasting Intraday Volatility from Trade and Quote Activity},
+  pdfauthor={Bowen Wang, Zitian (Teddy) Chen, Hancen Fan, Yang Dai, David Guo}
+}
+
+\begin{document}
+\maketitle
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/data}
+\input{sections/methods}
+\clearpage
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/backmatter}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\appendix
+\input{sections/diagnostics}
+\input{sections/supplementary-figures}
+\end{document}
