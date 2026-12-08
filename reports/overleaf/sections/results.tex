@@ -1,0 +1,124 @@
+\section{Results}
+
+\subsection{Skill against historical volatility and regularized regression}
+
+All nine learned configurations achieved positive benchmark-relative \(R^2\) at all three horizons when performance was aggregated across the four development folds. Table~\ref{tab:benchmark} isolates the model-family comparison at 15 minutes for the pooled asset-identifier pipeline. The three learned models scored within 0.005 \(R^2\) of each other at this horizon.
+
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Benchmark and model comparison at \(H=15\) minutes. Results use 528,084 common validation rows across the four outer folds. Learned models use pooled training with asset identifiers and 98 numeric predictors, plus 17 asset indicators.}
+\label{tab:benchmark}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.27\linewidth}Xrr@{}}
+\toprule
+\textbf{Model} & \textbf{Forecast rule} & \textbf{\(R^2\)} & \textbf{RMSE} \\
+\midrule
+Historical-volatility benchmark & Past realized volatility over the same horizon & 0.000 & 0.872 \\
+Ridge & Linear regression with an L2 penalty & 0.535 & 0.594 \\
+Lasso & Linear regression with an L1 penalty & 0.533 & 0.596 \\
+XGBoost & Gradient-boosted regression trees & 0.538 & 0.593 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+Pooled XGBoost with asset identifiers achieved \(R^2\) of 0.476, 0.538, and 0.702 at 5, 15, and 30 minutes. The best linear model at each horizon scored 0.475, 0.537, and 0.693, respectively. The leading model changed across validation months. For example, at 30 minutes plain pooled XGBoost scored 0.727 in the May fold and XGBoost with identifiers scored 0.719. Across folds, \(R^2\) for the selected XGBoost configuration ranged from 0.522 to 0.578 at 15 minutes and from 0.671 to 0.740 at 30 minutes. The study reports these as descriptive differences and does not estimate uncertainty intervals. Figure~\ref{fig:supp-1}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e1_by_fold.csv}{fold-level results}
+
+The small differences at 5 and 15 minutes are descriptive. The archived results alone do not establish that these differences exceed variability from refitting.
+
+Figure~\ref{fig:benchmark} summarizes how the benchmark-relative comparison is constructed and magnifies the differences across forecast horizons.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,keepaspectratio]{figures/benchmark.pdf}
+\caption{Validation model comparison on shared scoring rows. (a) Squared-error ratios, equal to $1-R^2_{\mathrm{OOS}}$, use a logarithmic axis; the benchmark is 1 and lower is better. (b) A magnified difference view compares pooled XGBoost with identifiers against the best linear configuration at each horizon. These are descriptive differences without uncertainty intervals. All values come from the archived validation summary.}
+\label{fig:benchmark}
+\end{figure}
+
+
+\subsection{Feature ablation and cross-asset transfer}
+
+Adding quotes to trade-based predictors increased \(R^2\) by 0.001--0.024 across Lasso and XGBoost and the three horizons. Adding peer-asset predictors increased it by a further 0.001--0.019. At 30 minutes, Lasso rose from 0.638 to 0.662 to 0.681, and XGBoost rose from 0.662 to 0.683 to 0.690. QLIKE rankings were mixed. For example, after peer features were added, XGBoost's QLIKE rose from 0.2927 to 0.2975 at 15 minutes. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e2_ablation.csv}{Feature ablation table}, Figure~\ref{fig:supp-5}
+
+Per-asset and pooled-with-identifiers linear models were within 0.004 \(R^2\) at 15 and 30 minutes. Plain pooling reduced both linear models' \(R^2\) to roughly 0.503 and 0.604 at these horizons. In the 15-minute June leave-one-asset-out comparison, mean per-asset XGBoost \(R^2\) was 0.368 on unseen assets, 0.410 for plain pooling with the asset seen in training, and 0.430 for pooling with identifiers with the asset seen in training. The corresponding Lasso values were 0.239, 0.316, and 0.413. The unseen-asset XGBoost result was positive for all 17 assets and higher than the seen plain-pooled result for two. This comparison covers one month and one horizon. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/loao.csv}{Transfer table}, Figure~\ref{fig:supp-7}
+
+\subsection{Sensitivity to the opening benchmark and missing trades}
+
+The 15- and 30-minute benchmark had an opening half-hour RMSE of 1.37 at both horizons. The pooled XGBoost model with identifiers scored 0.45 and 0.25 in that period. Across the rest of the day, the benchmark scored 0.82 and 0.37, compared with XGBoost's 0.60 and 0.29. Requiring the benchmark to have all \(H\) past returns reduced the best \(R^2\) to 0.450 and 0.384 at 15 and 30 minutes. The large turbulent-regime gains overlap with this opening effect: the first 30 minutes were always classified as turbulent in the validation comparisons, accounting for 53--54\% of turbulent rows in the June fold across horizons. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/slices_tod.csv}{Time-of-day results}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/regime_open_overlap.csv}{regime overlap}
+
+At 5 minutes, exactly zero RV occurred in 22\% of validation target rows for TGP and 12\% for USX. Without these assets in the scoring population, the benchmark RMSE fell from 2.320 to 0.878 and the best learned RMSE from 1.679 to 0.642. The winning model on the smaller population was per-asset Lasso. Table~\ref{tab:sensitivity} separates this scoring sensitivity from the restriction to complete target windows. All restrictions rescore the already-fitted models. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e1_summary_excl_illiquid.csv}{Illiquid-asset sensitivity}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/slices_asset.csv}{asset slices}
+
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Best validation \(R^2\) under alternative scoring populations. Each cell gives the best value across the evaluated model configurations and the number of common rows. Model rankings may differ across restrictions.}
+\label{tab:sensitivity}
+\begin{tabularx}{\linewidth}{@{}Xlll@{}}
+\toprule
+\textbf{Scoring population} & \textbf{5 min} & \textbf{15 min} & \textbf{30 min} \\
+\midrule
+All common rows & 0.476 (542,204) & 0.538 (528,084) & 0.702 (506,904) \\
+Full benchmark window & 0.472 (536,556) & 0.450 (508,316) & 0.384 (465,956) \\
+No missing trade minute in target window & 0.463 (445,618) & 0.420 (405,879) & 0.500 (369,443) \\
+Exclude TGP and USX & 0.465 (476,156) & 0.417 (463,756) & 0.491 (445,156) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+Across assets at 15 minutes, XGBoost with identifiers ranged from 0.323 \(R^2\) for COIN to 0.594 for USX. At 30 minutes the range was 0.270--0.832 for the same two assets. Detailed results are available by asset, time of day, and realized market regime. Figure~\ref{fig:supp-3}, Figure~\ref{fig:supp-2}, Figure~\ref{fig:supp-4}
+
+\subsection{High-volatility classification}
+
+At 5, 15, and 30 minutes, XGBoost achieved AP of 0.573, 0.689, and 0.721 compared with 0.298, 0.375, and 0.365 for the historical score and 0.566, 0.683, and 0.710 for logistic regression. Under the 10\% flag budget it retrieved approximately 67\%, 78\%, and 81\% of positives. Positive prevalence was 6.9\%, 6.5\%, and 6.3\%, respectively. Pooled binned ECE for XGBoost was approximately 0.006--0.008. Calibration varied across assets, reaching 0.022 ECE for COIN at 15 minutes in validation. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_classification.csv}{Aggregate classification results}, Figure~\ref{fig:supp-6}
+
+Pooled calibration can conceal differences between validation months. Month-specific diagnostics are needed before interpreting pooled calibration as stable through time.
+
+At 15 minutes the opening half-hour had 37\% positives. A 10\% flag budget retrieved 25\% of them, even though this bucket had the highest AP (0.78). This contrast separates ranking quality from the number of alerts allowed. Across assets at the same horizon, AP ranged from 0.33 for TGP to 0.82 for NIO. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_tod.csv}{Time-of-day slices}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_asset.csv}{asset slices}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_regime.csv}{regime slices}
+
+\subsection{Single July evaluation}
+
+The frozen XGBoost configuration scored 0.494, 0.540, and 0.710 at 5, 15, and 30 minutes. Its RMSE was 29--46\% lower than the historical benchmark across the three horizons. The benchmark and XGBoost were scored on identical rows spanning 17 assets from 1 to 30 July. July evaluated the frozen configuration against the historical benchmark. The comparisons between XGBoost and the linear models come from development folds. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/final/attempt_000_first/final_metrics.csv}{Saved July metrics}
+
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{July regression results for the frozen pooled XGBoost model with identifiers. The benchmark and XGBoost share the scoring population at each horizon.}
+\label{tab:july-reg}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\textbf{H (min)} & \textbf{Rows} & \textbf{\(R^2\)} & \textbf{RMSE} & \textbf{MAE} & \textbf{Spearman} & \textbf{Benchmark RMSE} \\
+\midrule
+5 & 101,709 & 0.494 & 1.699 & 0.719 & 0.641 & 2.388 \\
+15 & 99,059 & 0.540 & 0.619 & 0.263 & 0.836 & 0.914 \\
+30 & 95,084 & 0.710 & 0.259 & 0.185 & 0.894 & 0.480 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{July classification results. Recall and precision use the 10\% flag budget. Calibration metrics apply to the XGBoost probabilities. The historical benchmark supplies a raw volatility ranking score.}
+\label{tab:july-clf}
+\begin{tabular}{@{}rlrrrrrr@{}}
+\toprule
+\textbf{H (min)} & \textbf{Model} & \textbf{AP} & \textbf{ROC-AUC} & \textbf{Recall} & \textbf{Precision} & \textbf{ECE} & \textbf{Brier} \\
+\midrule
+5 & Benchmark & 0.264 & 0.778 & 0.399 & 0.249 & --- & --- \\
+5 & XGBoost & 0.513 & 0.925 & 0.663 & 0.413 & 0.004 & 0.040 \\
+15 & Benchmark & 0.340 & 0.834 & 0.488 & 0.286 & --- & --- \\
+15 & XGBoost & 0.625 & 0.947 & 0.764 & 0.448 & 0.002 & 0.033 \\
+30 & Benchmark & 0.332 & 0.843 & 0.507 & 0.272 & --- & --- \\
+30 & XGBoost & 0.634 & 0.949 & 0.790 & 0.424 & 0.005 & 0.030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+At 15 minutes, asset-level July \(R^2\) ranged from 0.341 for NET to 0.640 for UBS. The 30-minute classification slice beginning at 14:30 had zero positives among 7,950 rows, leaving AP, ROC-AUC, and recall undefined. The July baseline's QLIKE was approximately \(10^5\) at all three horizons. XGBoost's QLIKE was 1,157, 0.333, and 0.150. The per-asset losses show a concentration on sparse assets at five minutes. The summaries do not apportion the loss by individual forecast row. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/final/attempt_000_first/final_slices_asset_reg.csv}{Asset regression slices}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/final/attempt_000_first/final_slices_tod_clf.csv}{time-of-day classification slices}

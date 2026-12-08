@@ -17,6 +17,8 @@ from __future__ import annotations
 import functools
 import json
 import sys
+import shutil
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -531,9 +533,9 @@ def fits_tables():
     return agg
 
 
-def fig_sweeps():
+def fig_sweeps(*, archived=False):
     stamp = runs.RESULTS_DIR / "sweeps_VERSION.txt"
-    if not stamp.exists() or stamp.read_text().strip() != f"sweep_version {version.sweep_version()}":
+    if not archived and (not stamp.exists() or stamp.read_text().strip() != f"sweep_version {version.sweep_version()}"):
         print("skipping sweep figures: the sweep files were not made by the current code (run scripts/run_sweeps.py)")
         return
     lin, xg = runs.RESULTS_DIR / "sweeps_linear.csv", runs.RESULTS_DIR / "sweeps_xgb.csv"
@@ -561,10 +563,15 @@ def fig_sweeps():
             x = d[(d.param == p) & (d.n_trees == last)][["value", "val_rmse", "is_base"]]
             x = x[~x.is_base]                        # the base setting is stored once; add it to every panel as its own point
             x = pd.concat([x, pd.DataFrame({"value": [rs.XGB_BASE[p]], "val_rmse": [base_row.val_rmse], "is_base": [True]})]).sort_values("value")
-            ax.plot(range(len(x)), x["val_rmse"], color=COLOR["xgb"], marker="o", markersize=5)
+            ax.plot(x["value"], x["val_rmse"], color=COLOR["xgb"], marker="o", markersize=5)
             ib = [i for i, b in enumerate(x["is_base"]) if b]
-            ax.plot(ib, x["val_rmse"].iloc[ib], linestyle="none", marker="o", markersize=9, markerfacecolor="none", markeredgecolor=INK, markeredgewidth=1.4)
-            ax.set_xticks(range(len(x)), [f"{v:g}" for v in x["value"]])
+            ax.plot(x["value"].iloc[ib], x["val_rmse"].iloc[ib], linestyle="none", marker="o", markersize=9, markerfacecolor="none", markeredgecolor=INK, markeredgewidth=1.4)
+            if p in ("min_child_weight", "learning_rate"):
+                ax.set_xscale("log")
+            elif p in ("reg_lambda", "reg_alpha"):
+                ax.set_xscale("symlog", linthresh=1)
+            ax.set_xticks(x["value"], [f"{v:g}" for v in x["value"]])
+            ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
             ax.set_title(p, loc="left", fontsize=9)
         ax = axes.ravel()[len(params)]
         base = d[d.is_base].sort_values("n_trees")
@@ -588,17 +595,12 @@ def reset_outputs() -> None:
         f.unlink(missing_ok=True)
 
 
-def main() -> None:
+def build_outputs(all_runs) -> None:
     style()
     reset_outputs()
-    all_runs = load_all()
-    print(len(all_runs), "runs loaded")
-    if not all_runs:
-        return
     t, g = e1_tables(all_runs)
     if t.empty:
-        print("no complete E1 comparison yet: all runs of a horizon, for all four folds, are needed")
-        return
+        raise RuntimeError("No complete E1 comparison")
     long = dataset.stack(dataset.attach_cross(dataset.load_own()))
     regime_by_fold = regimes(long)
     sl = slice_tables(g, regime_by_fold)
@@ -628,6 +630,36 @@ def main() -> None:
     (runs.RESULTS_DIR / "summary.md").write_text("\n".join(parts))
     (TABLES / "VERSION.txt").write_text(f"run_version {version.run_version()}\n")        # written last: the generation is complete
     print("wrote summary.md")
+
+
+def main() -> None:
+    """Preflight all inputs; restore the previous generation after a failed build.
+
+    VERSION is removed during generation and published last, so readers must
+    require it. Concurrent publishers are unsupported.
+    """
+    all_runs = load_all()
+    required = expected_specs(lambda spec: True)
+    missing = required.difference(all_runs)
+    if not all_runs or missing:
+        raise RuntimeError(f"Incomplete current predictions ({len(missing)} missing); existing outputs preserved")
+    outputs = list(TABLES.glob("*.csv")) + list(FIGS.glob("fig*.png")) + [TABLES / "VERSION.txt", runs.RESULTS_DIR / "summary.md"]
+    with tempfile.TemporaryDirectory(prefix="intraday-publication-") as directory:
+        backup = Path(directory)
+        saved = {}
+        for i, path in enumerate(outputs):
+            if path.exists():
+                target = backup / str(i)
+                shutil.copy2(path, target)
+                saved[path] = target
+        try:
+            build_outputs(all_runs)
+        except BaseException:
+            reset_outputs()
+            for path, source in saved.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, path)
+            raise
 
 
 if __name__ == "__main__":

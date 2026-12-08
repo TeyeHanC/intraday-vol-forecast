@@ -1,0 +1,19 @@
+\section{Data and prediction tasks}
+
+\subsection{Market data and observation grid}
+
+The sample contains trade, bid, and ask bars for 17 US equities in 2021. Each source file has three side-by-side blocks with different coverage, including extended-hours quotes. We parse the blocks independently, align them by asset and timestamp, and retain a regular-session grid from 09:30 through 15:59 Eastern time. The export lacks time-zone and bar-label metadata. We interpret each timestamp as Eastern and each label as the start of its minute. We floor second-offset quotes to the enclosing minute and retain the latest record if timestamps collide after flooring. A forecast labelled \(t\) is made after that minute's bar is complete. Quote features update only when both quotes are positive and the ask is at least the bid. Otherwise both sides carry forward the last valid pair within the session; leading minutes without a valid pair remain missing. The per-asset profiles document raw coverage, missing minutes and quote checks. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/docs/DATA_PROFILE.md}{Data profile}
+
+We carry the last observed trade price forward over missing bars within a session, producing zero returns until the next trade. We keep leading minutes before the first observed trade and minutes beyond the file's final trade as unavailable for price-based calculation. Missing bars can also reflect gaps in the export or a halt. Nine equities lack trade and quote records during the same five-minute interval on 5 May. The primary analysis treats such within-session gaps as quiet minutes and the strict-window sensitivity retains only targets whose defining window is fully observed. TGP and USX are especially sensitive to this choice because 62\% and 46\% of their development-period grid minutes lack a trade bar, respectively. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/docs/DATA_PROFILE.md}{Missingness and session diagnostics}
+
+\subsection{Regression and classification outcomes}
+
+Let \(P_t\) be the trade close, after within-session carry-forward where applicable. Define the one-minute log return within a session as \(r_t=\log(P_t/P_{t-1})\). For a horizon of \(H\in\{5,15,30\}\) minutes, realized volatility (RV) is the square root of the sum of squared future one-minute returns. The regression target is
+
+\begin{equation}
+RV_{t,H}=\left(\sum_{j=1}^{H}r_{t+j}^{2}\right)^{1/2},\qquad
+y_{t,H}=\log(RV_{t,H}+\varepsilon),\qquad \varepsilon=10^{-8}.
+\label{eq:definition-1}
+\end{equation}
+
+The \(H\) future returns start after the predictor bar and remain inside the same trading session. For classification, the label is one at or above the asset- and horizon-specific 90th percentile of RV in the fit rows. The fraction of positives can change across validation months as the distribution moves relative to this training threshold. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/src/intraday/targets.py}{Target and threshold implementation}
