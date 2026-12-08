@@ -75,7 +75,7 @@ and each invariant below must be enforced by named tests (checked by `tests/test
 | F27 | Classification metrics: PR-AUC, recall in top decile, calibration | 7 | `evaluation.classification_metrics` | label, prob -> numbers | | RQ5 | Claude | DONE (needs review) | commit tagged `[F27]` |
 | F28 | Slicing by asset, horizon, time of day, market regime | 7 | `evaluation.slice_metrics` | predictions -> tables | | RQ4 | Claude | DONE (needs review) | commit tagged `[F28]` |
 | F29 | Experiment runner that saves predictions and metrics per run | 6, 7 | `scripts/run_experiments.py` | config -> `reports/results/` | | all | Claude | DONE (needs review) | commit tagged `[F29]` |
-| F30 | Tables and figures for the report | 7, 8 | `scripts/make_tables.py` | results -> `chart/` | | all | Codex | DONE | PR #4; data/paper review 2026-12-07 ; PR #5 finite eligibility / marker restoration |
+| F30 | Tables and figures for the report | 7, 8 | `scripts/make_tables.py` | results -> `chart/` | | all | Codex | DONE | PR #4; data/paper review 2026-12-07 ; PR #5 finite eligibility / marker restoration ; Figure 2 redesign |
 | F31 | Final run on the untouched July set | 6 | `scripts/run_final.py` | frozen choices -> final table | | all | Claude | DONE (needs review) | commit tagged `[F31]`; run once on 2026-12-03 as `attempt_000_first` (results in report section 8) |
 | F32 | Report with the four findings and the concept explanations | 8 | `reports/` | | | all | Claude | WIP (all sections written, including the July result; only the team contributions in section 11 are pending) |  |
 | F33 | Submission package: README to run everything, clean code | upload | `README.md` | | | upload | Claude | WIP |  |
