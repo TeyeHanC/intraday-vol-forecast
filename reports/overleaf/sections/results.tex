@@ -27,12 +27,12 @@ Pooled XGBoost with asset identifiers achieved \(R^2\) of 0.476, 0.538, and 0.70
 
 The small differences at 5 and 15 minutes are descriptive. The archived results alone do not establish that these differences exceed variability from refitting.
 
-Figure~\ref{fig:benchmark} summarizes how the benchmark-relative comparison is constructed and magnifies the differences across forecast horizons.
+Figure~\ref{fig:benchmark} shows model-to-model error reductions and their variation across validation months.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth,keepaspectratio]{figures/benchmark.pdf}
-\caption{Forecasting gains in walk-forward validation. (a) Squared-error ratios relative to historical persistence ($1-R^2_{\mathrm{OOS}}$), on a logarithmic axis, with each interval bar extending from the model ratio to the baseline of 1, for pooled Ridge, Lasso, and XGBoost with asset identifiers. (b) XGBoost with identifiers minus the best linear configuration selected from the four-fold summary: per-asset Lasso at 5 and 15 minutes, and Ridge with identifiers at 30 minutes. Grey bars show March--June from top to bottom within each horizon, separated vertically for visibility; teal bars and printed values show the pooled-row result, not the mean monthly difference. Differences are in percentage points of $R^2$. The monthly bars are descriptive observations, not confidence intervals.}
+\caption{Forecasting gains in walk-forward validation. (a) Percentage reduction in mean squared error relative to Ridge, $100(\mathrm{MSE}_{\mathrm{Ridge}}-\mathrm{MSE}_{m})/\mathrm{MSE}_{\mathrm{Ridge}}$, for pooled Lasso and XGBoost with asset identifiers. Ridge uses the same pipeline and is the zero reference; positive values indicate lower error. All horizons share a linear scale. (b) XGBoost with identifiers minus the best linear configuration selected from the four-fold summary: per-asset Lasso at 5 and 15 minutes, and Ridge with identifiers at 30 minutes. Grey bars show March--June from top to bottom within each horizon, separated vertically for visibility; teal bars and printed values show the pooled-row result, not the mean monthly difference. Differences are in percentage points of $R^2$. The monthly bars are descriptive observations, not confidence intervals.}
 \label{fig:benchmark}
 \end{figure}
 
