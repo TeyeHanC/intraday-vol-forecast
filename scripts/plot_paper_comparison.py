@@ -9,7 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
-from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
+from matplotlib.ticker import FuncFormatter
 import numpy as np
 import pandas as pd
 
@@ -41,8 +41,29 @@ def comparison_data(summary, folds):
     return rows
 
 
+def relative_mse_data(summary):
+    """MSE skill against fixed pooled Ridge on the same validation rows."""
+    selected = summary[summary.pipeline == "pooled_ids"]
+    result = {}
+    for h in HORIZONS:
+        group = selected[selected.H == h].set_index("model")
+        reference = group.loc["ridge"]
+        values = group.loc[["lasso", "xgb"]]
+        if not (values.n == reference.n).all() or not np.allclose(values.base_rmse, reference.base_rmse):
+            raise ValueError("Relative MSE requires a shared evaluation sample and baseline")
+        denominator = 1 - reference.r2_oos
+        if not np.isfinite(denominator) or denominator <= 0:
+            raise ValueError("Ridge squared error must be finite and positive")
+        gains = 100 * (values.r2_oos - reference.r2_oos) / denominator
+        if not np.isfinite(gains).all():
+            raise ValueError("Relative MSE gains must be finite")
+        result[h] = gains.to_dict()
+    return result
+
+
 def plot_comparison(summary, folds, destination):
     rows = comparison_data(summary, folds)
+    gains = relative_mse_data(summary)
     style = {"font.family": "DejaVu Sans", "font.size": 8.5, "axes.labelsize": 8.5,
              "xtick.labelsize": 8, "ytick.labelsize": 9, "axes.linewidth": .6,
              "text.color": "#24323D", "axes.labelcolor": "#24323D",
@@ -61,29 +82,26 @@ def plot_comparison(summary, folds, destination):
             ax.grid(axis="x", color="#E8ECEF", linewidth=.65)
             for y in (0, 1, 2):
                 ax.axhline(y, color="#F0F2F3", linewidth=.65, zorder=0)
-        for ax, letter, title in [(left, "a", "Gains over persistence"), (right, "b", "Gains over the best linear model")]:
+        for ax, letter, title in [(left, "a", "MSE reduction vs Ridge"), (right, "b", "Gains over the best linear model")]:
             ax.text(-.02, 1.32, letter, transform=ax.transAxes, fontsize=12, fontweight="bold")
             ax.text(.075, 1.32, title, transform=ax.transAxes, fontsize=9.5, fontweight="bold")
-        left.set_xscale("log")
-        left.set_xlim(.265, 1.08)
-        left.xaxis.set_major_locator(FixedLocator([.3, .5, .7, 1.0]))
-        left.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{x:.1f}"))
-        left.xaxis.set_minor_locator(FixedLocator([]))
-        left.xaxis.set_minor_formatter(NullFormatter())
-        left.axvline(1, color="#9AA4AC", linestyle=(0, (3, 3)), linewidth=.9)
-        left.text(1, 2.50, "Baseline", ha="center", va="bottom", fontsize=7.5, color="#67747E")
+        left.set_xlim(-1.65, 3.8)
+        left.set_xticks([-1, 0, 1, 2, 3])
+        left.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.0f}"))
+        left.axvline(0, color="#78868F", linestyle=(0, (3, 3)), linewidth=.9)
         left.set_yticks([2, 1, 0], ["5 min", "15 min", "30 min"])
-        left.set_xlabel("Error ratio · log scale\nLower ratio = longer bar", labelpad=10)
-        for model, offset in zip(COLORS, [.17, 0, -.17]):
-            s = summary[(summary.model == model) & (summary.pipeline == "pooled_ids")].set_index("H")
-            values = 1 - s.loc[list(HORIZONS), "r2_oos"].to_numpy()
-            if not np.all(np.isfinite(values) & (values > 0)):
-                raise ValueError("Log-scale error ratios must be finite and positive")
-            left.barh(np.array([2, 1, 0]) + offset, 1-values, left=values, height=.135,
-                      color=COLORS[model], edgecolor="none", zorder=3)
-        left.legend([Patch(facecolor=COLORS[m], edgecolor="none") for m in COLORS],
-                    ["Ridge", "Lasso", "XGBoost"], loc="lower left", bbox_to_anchor=(-.05, 1.13), ncol=3,
-                    frameon=False, handletextpad=.25, columnspacing=.65, fontsize=7.5)
+        left.set_xlabel("MSE reduction relative to Ridge (%)\nPositive = lower error than Ridge", labelpad=10)
+        for model, offset in [("lasso", .13), ("xgb", -.13)]:
+            for h, y in zip(HORIZONS, [2, 1, 0]):
+                value = gains[h][model]
+                left.barh(y + offset, value, height=.20, color=COLORS[model], edgecolor="none", zorder=3)
+                left.annotate(f"{value:+.2f}%", (value, y + offset),
+                              xytext=(4 if value >= 0 else -4, 0), textcoords="offset points",
+                              ha="left" if value >= 0 else "right", va="center", fontsize=8,
+                              color=COLORS[model], fontweight="bold")
+        left.legend([Patch(facecolor=COLORS[m], edgecolor="none") for m in ("lasso", "xgb")],
+                    ["Lasso", "XGBoost"], loc="lower left", bbox_to_anchor=(-.05, 1.13), ncol=2,
+                    frameon=False, handletextpad=.4, columnspacing=1, fontsize=7.5)
         right.set_xlim(-.85, 1.65)
         right.set_xticks([-.5, 0, .5, 1, 1.5])
         right.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.1f}"))

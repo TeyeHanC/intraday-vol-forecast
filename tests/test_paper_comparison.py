@@ -19,3 +19,15 @@ def test_monthly_differences_use_fixed_comparator_and_pooled_summary():
         np.testing.assert_allclose(row['monthly_pp'], [10,-10,0,30], atol=1e-12)
         np.testing.assert_allclose(row['aggregate_pp'], 5)
         assert not np.isclose(row['aggregate_pp'], np.mean(row['monthly_pp']))
+
+
+def test_relative_mse_matches_direct_squared_error_not_rmse():
+    from plot_paper_comparison import relative_mse_data
+    rows = []
+    for h in (5, 15, 30):
+        for model, mse in [('ridge', 4.), ('lasso', 4.2), ('xgb', 3.8)]:
+            rows.append(dict(H=h, model=model, pipeline='pooled_ids', n=100,
+                             base_rmse=3., r2_oos=1-mse/9))
+    result = relative_mse_data(pd.DataFrame(rows))
+    for h in (5, 15, 30):
+        np.testing.assert_allclose([result[h]['lasso'], result[h]['xgb']], [-5, 5])
