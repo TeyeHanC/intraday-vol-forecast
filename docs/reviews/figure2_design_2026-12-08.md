@@ -16,3 +16,5 @@ Output is vector PDF with embedded TrueType fonts plus a 240 dpi PNG. Inspected 
 User feedback favored bars over points. Final panel a therefore uses interval bars anchored at error ratio 1 on a logarithmic axis (not ordinary zero-based bars). Panel b uses conventional signed bars anchored at zero. The caption and axis label explain the interval geometry; longer left-panel bars represent smaller error ratios.
 
 Independent review confirmed correct bar geometry, aggregate values (+0.105, +0.103, +0.918 R² percentage points), monthly values and axis limits. A regression test confirms the fixed monthly comparator and that the pooled difference is not replaced by a monthly average. Changed Figure 2 to a top float so it shares a page with the following discussion instead of occupying a mostly empty float page. Local pdfLaTeX/BibTeX compilation passes without undefined references or overfull boxes.
+
+Overleaf compiled successfully; both modified files were downloaded and matched the repository byte-for-byte. PR #6.
