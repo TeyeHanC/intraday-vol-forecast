@@ -124,3 +124,26 @@ def test_failed_build_restores_previous_generation(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='failed generation'): mt.main()
     assert marker.read_text() == 'old' and csv.read_text() == 'old table'
     assert not (figs/'fig_new.png').exists()
+
+def test_publication_marker_is_restored_last(tmp_path, monkeypatch):
+    tables=tmp_path/'tables'; tables.mkdir()
+    figs=tmp_path/'figs'; figs.mkdir()
+    for path in [tables/'VERSION.txt', tables/'e1.csv', tmp_path/'summary.md']:
+        path.write_text('old')
+    monkeypatch.setattr(mt, 'TABLES', tables)
+    monkeypatch.setattr(mt, 'FIGS', figs)
+    monkeypatch.setattr(runs, 'RESULTS_DIR', tmp_path)
+    monkeypatch.setattr(mt, 'load_all', lambda: {'one': 1})
+    monkeypatch.setattr(mt, 'expected_specs', lambda select: {'one'})
+    def fail(data):
+        mt.reset_outputs()
+        raise ValueError('fail')
+    monkeypatch.setattr(mt, 'build_outputs', fail)
+    copied=[]
+    original=mt.shutil.copy2
+    def copy(src, dest):
+        copied.append(Path(dest))
+        return original(src, dest)
+    monkeypatch.setattr(mt.shutil, 'copy2', copy)
+    with pytest.raises(ValueError): mt.main()
+    assert copied[-1] == tables/'VERSION.txt'

@@ -656,7 +656,8 @@ def main() -> None:
             build_outputs(all_runs)
         except BaseException:
             reset_outputs()
-            for path, source in saved.items():
+            # Restore the completeness marker only after every prior output.
+            for path, source in sorted(saved.items(), key=lambda item: item[0].name == "VERSION.txt"):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, path)
             raise
