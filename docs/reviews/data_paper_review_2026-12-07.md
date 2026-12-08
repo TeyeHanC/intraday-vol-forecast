@@ -46,3 +46,7 @@ DYLD_FALLBACK_LIBRARY_PATH=/Users/xxxwbwxxx/anaconda3/lib .venv/bin/python scrip
 ```
 
 On other macOS installations, install libomp or set the loader path to the local runtime; the path above records this machine only. Model predictions were not refitted, and the final July attempt was not rerun. Code/library cache identities intentionally change; existing model summaries are identified as archived results rather than relabelled as new runs.
+
+## Online synchronization
+
+Overleaf recompiled successfully after upload. The six changed TeX sections and three changed figure files were downloaded again and matched the local files byte-for-byte. Figure 2 now appears on PDF page 8 because pagination changed. PR: https://github.com/TeyeHanC/intraday-vol-forecast/pull/4.
