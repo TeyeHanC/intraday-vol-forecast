@@ -122,6 +122,6 @@ def ablation_columns(frame: pd.DataFrame, feature_set: str = "ALL") -> list[str]
 
 
 def valid_rows(frame: pd.DataFrame, horizon: int) -> pd.Series:
-    """Rows that can be scored for horizon H: the target exists and the baseline (past RV over the
-    last H minutes) exists. Using one mask for every model keeps comparisons on the same rows."""
-    return frame[f"y_{horizon}"].notna() & frame[f"lrv_{horizon}"].notna()
+    """Rows that can be scored for horizon H: the target is finite and the baseline (past RV over the
+    last H minutes) is finite. Using one mask for every model keeps comparisons on the same rows."""
+    return np.isfinite(frame[f"y_{horizon}"]) & np.isfinite(frame[f"lrv_{horizon}"])
