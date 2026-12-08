@@ -1,0 +1,5 @@
+\section{Introduction}
+
+Recent realized volatility provides a natural starting point for intraday forecasting. The question is how much information remains in trading activity, bid and ask quotes, and contemporaneous activity in other equities once recent volatility is observed. The HAR-RV literature motivates measuring realized volatility at several time scales. Our study uses minute-scale windows and a same-horizon historical-volatility rule as the benchmark \citep{corsi2009har}.
+
+The study separates three comparisons. First, we compare regularized linear models and boosted trees under the same time-ordered protocol. Second, we add quote and peer features in stages to measure their incremental value, and compare separate asset models with two pooling strategies. Third, we examine how results vary by horizon, asset, time of day, and market-volatility regime. The regression task forecasts log realized volatility. The secondary classification task ranks intervals by their likelihood of exceeding a training-period high-volatility threshold.

@@ -74,7 +74,7 @@ Step by step (each is resumable or fast):
 | final July test, once | `python scripts/run_final.py --confirm-frozen` | `reports/results/final/` |
 
 The final test needs `reports/final_choice.json`: per horizon a `model`, a `pipeline`, optionally a `feature_set` (`ALL`, `T`, `TQ`, `W_short`, `W_long`; the window variant is part of the feature set) and an optional `clf` entry (`model`, `pipeline`; it uses the same feature set). Unknown fields are errors. The file is validated before anything is reserved, `--confirm-frozen` is required, and every attempt creates its own file under `reports/results/final/attempts/` before July is read and writes its outputs to its own folder. An ordinary run is refused whenever any attempt exists (finished or interrupted); a repeat needs `--allow-rerun`, and earlier attempts are never renamed or overwritten.
-The report is `reports/report.md`.
+The Markdown report is `reports/report.md`; the canonical LaTeX source mirrored to Overleaf is `reports/overleaf/main.tex`. Regenerate the paper comparison and sweep plots with `python scripts/plot_paper_comparison.py` from archived tables (no model refits). The tested local dependency snapshot is `reports/local-review-environment.txt`; it does not identify the historical training environment.
 
 ## Workflow rules
 

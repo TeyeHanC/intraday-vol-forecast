@@ -79,7 +79,7 @@ def _hash(files, extra: str = "", base: Path | None = None) -> str:
 
 def data_version() -> str:
     """Hash of the code that turns raw files into the modelling data set, and of the raw files themselves."""
-    return _pin(("data", str(PKG)), lambda: _hash(DATA_FILES, extra=raw_fingerprint()))
+    return _pin(("data", str(PKG)), lambda: _hash(DATA_FILES, extra=raw_fingerprint() + library_versions()))
 
 
 def run_version() -> str:

@@ -132,3 +132,7 @@ Draft Ed post for I1 to I5 (choose Question, Public; search Ed for "project" fir
 > 4. **Work split:** Should the report state each member's contribution?
 >
 > Thank you!
+
+## Data and publication review, 2026-12-07
+
+The review in `reviews/data_paper_review_2026-12-07.md` closes cache integrity and missing-input publication defects without changing feature/target formulas. Missing independent-refit records remain an evidence limitation: the report no longer treats those unarchived numerical claims as verified. No new modelling choice or July scoring attempt was made.

@@ -60,6 +60,9 @@ def coverage_section(grids: dict) -> list[str]:
 
 
 def main() -> None:
+    missing = [config.RAW_DIR / f"{asset}.csv" for asset in config.ASSETS if not (config.RAW_DIR / f"{asset}.csv").is_file()]
+    if missing:
+        raise FileNotFoundError("Incomplete raw input; existing profile preserved: " + ", ".join(map(str, missing)))
     rows = []
     grids = {}
     for asset in config.ASSETS:
@@ -86,7 +89,7 @@ def main() -> None:
         if isinstance(x, pd.Timestamp):
             return x.strftime("%Y-%m-%d %H:%M")
         if isinstance(x, float):
-            return f"{x:.4f}" if abs(x) < 1 else f"{x:.2f}"
+            return f"{x:.8f}" if abs(x) < 1 else f"{x:.2f}"
         return str(x)
 
     cols = [
