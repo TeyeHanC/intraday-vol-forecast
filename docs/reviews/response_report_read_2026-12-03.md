@@ -21,3 +21,17 @@ Review: `codex_report_read_2026-12-03.md` (0 blockers, 5 major, 11 minor, 1 nit)
 | RP15 reproduction | Partly. | Section 7 delimits the sweeps; Section 10 says the one July attempt is spent. The test and rehearsal transcript is not stored (said so in Section 8). Open: `chart/README.md` wording on figure sources. |
 | RP16 plan versus evidence | Accepted, not done: RQ2 (permutation importance, four variants), RQ6 and RQ7 text in `docs/QUESTIONS.md` still describe the plan, not what was run. | Open; permutation importance is not required by the PDF. |
 | RP17 captions | Accepted, not done (figure captions and legend wording). | Open (nit). |
+
+## Update 2026-12-07 (F32, F65): the items left open above
+
+On 2026-12-07 the report was rewritten as a paper (commit `c2dca33`, branch `f32-paper-report-with-benchmark`; team review on Overleaf). Status of the open items in that version:
+
+| ID | Status on 2026-12-07 |
+|---|---|
+| RP13 slice digest | Partly done. Section 4.3 reports the opening half hour and its overlap with the turbulent regime; Section 4.4 the classification by time of day, by asset and by validation month (AP 0.79 in March against 0.46-0.59 later); Section 4.5 the July range over assets and the H = 30 14:30 slice without positives. The classification by regime is linked, not described. |
+| RP14 section 11 | Done: all five members are listed with their F rows. |
+| RP15 reproduction | Done for the chart index: `chart/README.md` says which figures use the four folds, which use fold 4 only and which use the June-only sweeps, and maps every file to its figure in the paper. The Reproducibility section now also says how the numbers were checked (`verification_2026-12-07.md`). Still not stored: the test and rehearsal transcript of the final run. |
+| RP16 plan versus evidence | Done in `docs/QUESTIONS.md`: RQ2, RQ6 and RQ7 describe what was run (three feature sets; three window sets with their lengths; the tuned settings and the Lasso selection counts). Permutation importance was not done. |
+| RP17 captions | Done in the paper version: Figure 1, Figure 2 and Figures S1-S10 have captions. The legend details of figs. 6, 7 and 9 named in RP17 are unchanged. |
+
+Every number of the paper version was checked against the saved tables on 2026-12-07 and none differs; see `verification_2026-12-07.md`, Section 4.

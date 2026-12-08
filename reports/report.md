@@ -154,6 +154,8 @@ Across assets at 15 minutes, XGBoost with identifiers ranged from 0.323 $R^2$ fo
 
 At 5, 15, and 30 minutes, XGBoost achieved AP of 0.573, 0.689, and 0.721 compared with 0.298, 0.375, and 0.365 for the historical score and 0.566, 0.683, and 0.710 for logistic regression. Under the 10% flag budget it retrieved approximately 67%, 78%, and 81% of positives. Positive prevalence was 6.9%, 6.5%, and 6.3%, respectively. Pooled binned ECE for XGBoost was approximately 0.006–0.008. Calibration varied across assets, reaching 0.022 ECE for COIN at 15 minutes in validation. [Aggregate classification results](results/tables/e5_classification.csv), [classification figure](../chart/fig6_classification.png)
 
+The pooled AP is dominated by March. Because the threshold comes from the training period, positives made up 15.9% of the March validation rows at 15 minutes but 2.2–5.0% from April to June. In a repeat of the 15-minute classification runs, XGBoost's AP was 0.79 in March and 0.46–0.59 in the later months, compared with 0.52 and 0.22–0.30 for the historical score. Its probabilities were too low in March and too high afterwards, so single-month ECE (0.011–0.018) exceeded the pooled value. [Verification note](../docs/reviews/verification_2026-12-07.md)
+
 At 15 minutes the opening half-hour had 37% positives. A 10% flag budget retrieved 25% of them, even though this bucket had the highest AP (0.78). This contrast separates ranking quality from the number of alerts allowed. Across assets at the same horizon, AP ranged from 0.33 for TGP to 0.82 for NIO. [Time-of-day slices](results/tables/e5_slices_tod.csv), [asset slices](results/tables/e5_slices_asset.csv), [regime slices](results/tables/e5_slices_regime.csv)
 
 ### 4.5 Single July evaluation
@@ -195,7 +197,7 @@ Across all three horizons, learned forecasts improved on the historical-volatili
 
 ## Reproducibility and contributions
 
-The repository includes development profiles, model and evaluation code, saved tables, and plotting scripts. The course data are supplied separately. The July tables were read from the single recorded attempt for this revision. [Reproduction instructions](../README.md), [July results](results/final/attempt_000_first/)
+The repository includes development profiles, model and evaluation code, saved tables, and plotting scripts. An independent check rebuilt the targets, benchmark forecasts, labels, and regimes from the raw files with code that shares nothing with the project, recomputed the metrics with separate implementations, and reproduced the benchmark's validation results overall and in every slice; 60 of the 222 validation runs were also refit (Section 4.1). [Verification note](../docs/reviews/verification_2026-12-07.md), [verification script](../scripts/verify_evaluation.py) The course data are supplied separately. The July tables were read from the single recorded attempt for this revision. [Reproduction instructions](../README.md), [July results](results/final/attempt_000_first/)
 
 The author contributions are listed below. AI-assisted editing supported the organization and evidence checks for this draft using the Scientific Agent Skills writing guidance. [Kassis et al. (2026)](https://arxiv.org/abs/2609.00065)
 
@@ -265,3 +267,7 @@ The separate June-only sweeps used the 15-minute target and pooled models with i
 ![Rolling-window bundles](../chart/fig10_window_sizes.png)
 
 **Figure S10. Rolling-window bundles.** Short, base, and long predictor bundles in the 15-minute development comparison for pooled Lasso and XGBoost with identifiers.
+
+![XGBoost against the best linear model](../chart/fig11_model_gap.png)
+
+**Figure S11. XGBoost against the best linear model.** Difference in benchmark-relative development $R^2$ between pooled XGBoost with identifiers and the best linear configuration at each horizon (per-asset Lasso at 5 and 15 minutes, Ridge with identifiers at 30 minutes). Grey points are single validation months and filled diamonds the four folds together. Hollow markers refit the same XGBoost configuration on a second machine or, at 15 minutes, with another seed.
