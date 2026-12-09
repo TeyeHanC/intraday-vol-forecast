@@ -39,3 +39,5 @@ Overleaf recompiled successfully; downloaded source matches both updated local f
 ## Panel b readability
 
 Expanded the figure to label March, April, May, June, and Overall individually. Each horizon names its fixed linear comparator. Signed values and direction labels identify which model performs better; Overall means pooled validation rows, not an average of monthly scores. Calculations and reference selection are unchanged.
+
+PR #8: four focused tests passed; local and Overleaf compilation succeeded. Inspected the 17-page paper layout.
