@@ -64,7 +64,7 @@ def relative_mse_data(summary):
 def plot_comparison(summary, folds, destination):
     rows = comparison_data(summary, folds)
     gains = relative_mse_data(summary)
-    style = {"font.family": "DejaVu Sans", "font.size": 8.5, "axes.labelsize": 8.5,
+    style = {"font.family": "STIXGeneral", "mathtext.fontset": "stix", "font.size": 8.5, "axes.labelsize": 8.5,
              "xtick.labelsize": 8, "ytick.labelsize": 9, "axes.linewidth": .6,
              "text.color": "#24323D", "axes.labelcolor": "#24323D",
              "xtick.color": "#58636C", "ytick.color": "#24323D",
@@ -82,9 +82,9 @@ def plot_comparison(summary, folds, destination):
             ax.grid(axis="x", color="#E8ECEF", linewidth=.65)
             for y in ((0, 1, 2) if ax is left else ()):
                 ax.axhline(y, color="#F0F2F3", linewidth=.65, zorder=0)
-        for ax, letter, title in [(left, "a", "MSE reduction vs Ridge"), (right, "b", "XGBoost vs best linear model")]:
-            ax.text(-.02, 1.28, letter, transform=ax.transAxes, fontsize=12, fontweight="bold")
-            ax.text(.075, 1.28, title, transform=ax.transAxes, fontsize=9.5, fontweight="bold")
+        for ax, letter, title in [(left, "a", "Error reduction relative to Ridge"), (right, "b", "XGBoost gain over best linear model")]:
+            ax.text(-.02, 1.28, f"({letter})", transform=ax.transAxes, fontsize=9, fontweight="normal")
+            ax.text(.09, 1.28, title, transform=ax.transAxes, fontsize=9, fontweight="normal")
         left.set_xlim(-1.65, 3.8)
         left.set_xticks([-1, 0, 1, 2, 3])
         left.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.0f}"))
