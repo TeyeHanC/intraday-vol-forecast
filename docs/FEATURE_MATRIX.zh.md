@@ -70,7 +70,7 @@ F01–F10 是在矩阵建立之前做的，它们的提交号在“完成于”�
 | F27 | 分类指标：PR-AUC、高波动区间召回率、校准 | 7 | `evaluation.classification_metrics` | `test_evaluation`, `test_metrics_reference` | RQ5 | Claude | 已完成（待复核） | commit tagged `[F27]` |
 | F28 | 按资产、预测期、一天中的时间、市场波动状态切分结果 | 7 | `evaluation.slice_metrics` | `test_evaluation`; `scripts/verify_evaluation.py` | RQ4 | Claude | 已完成（待复核） | commit tagged `[F28]` |
 | F29 | 实验运行脚本，保存每次运行的预测和指标 | 6, 7 | `scripts/run_experiments.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F29]` |
-| F30 | 报告用的表格和图 | 7, 8 | `scripts/make_tables.py` |  | all | Codex | 已完成 | PR #4; data/paper review 2026-12-07 ; PR #5 finite eligibility / marker restoration ; PR #6 Figure 2 redesign; PR #7 relative-MSE bars; PR #8 monthly-label readability; PR #9 simplified aggregate panel; PR #10 lighter figure typography |
+| F30 | 报告用的表格和图 | 7, 8 | `scripts/make_tables.py` | `test_report_build`, `test_verify_evaluation`, `test_seed_study` | all | Codex | 已完成 | PR #4; data/paper review 2026-12-07 ; PR #5 finite eligibility / marker restoration ; PR #6 Figure 2 redesign; PR #7 relative-MSE bars; PR #8 monthly-label readability; PR #9 simplified aggregate panel; PR #10 lighter figure typography; consolidated verification/report follow-up (2026-12-09) |
 | F31 | 在没动过的 7 月测试集上做最终运行 | 6 | `scripts/run_final.py` |  | all | Claude | 已完成（待复核） | commit tagged `[F31]`; run once on 2026-12-03 as `attempt_000_first` (results in report section 8) |
 | F32 | 报告：四个主要发现和概念解释 | 8 | `reports/` |  | all | Claude | 进行中 |  |
 | F33 | 提交包：README，以及能直接运行的干净代码 | upload | `README.md` |  | upload | Claude | 进行中 |  |

@@ -1,6 +1,7 @@
 """Independent verification of the evaluation chain (F26, F27, F28).
 
-    python scripts/verify_evaluation.py
+    python scripts/verify_evaluation.py                 # strict, complete E1 verification
+    python scripts/verify_evaluation.py --mode report   # partial / cross-machine diagnostics
 
 Part 1 needs only ``data/raw`` and the committed tables. It recomputes, with code written from the project description
 and with no import from ``intraday`` (no shared parser, target, feature or metric code), for every validation row:
@@ -17,11 +18,15 @@ Part 2 runs when prediction files exist in ``reports/results/predictions`` (they
 scored with the reference metrics and with ``intraday.evaluation`` on the same rows, the baseline runs are compared row
 by row with the Part 1 recomputation, and every row of ``e1_by_fold.csv`` whose run is present is recomputed.
 
-The script changes nothing. It exits with status 1 if any comparison is outside its tolerance.
+The script changes nothing. Strict mode (default) requires the independent 120-run E1 design in both tables and predictions and
+fails missing/duplicate table rows, different scoring row counts, or metric discrepancies. Report mode supports
+partial and cross-machine refits: table discrepancies and missing predictions are explicitly UNVERIFIED, never
+reported as a successful table verification. Both modes fail independent raw-row and production/reference checks.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -49,12 +54,27 @@ MIN_TRAIN_ROWS = 2000                                       # an asset with fewe
 TOP_QUANTILE = 0.90
 
 failures: list[str] = []
+unverified: list[str] = []
 
 
 def check(name: str, got: float, want: float, rel: float = 1e-6, abs_: float = 1e-9) -> float:
     diff = abs(float(got) - float(want))
     if not diff <= abs_ + rel * abs(float(want)):
         failures.append(f"{name}: recomputed {got!r}, expected {want!r}")
+    return diff
+
+
+def table_issue(message: str, mode: str) -> None:
+    """Report-mode table diagnostics do not relax the independent metric checks."""
+    (failures if mode == "strict" else unverified).append(message)
+
+
+def table_check(name: str, got: float, want: float, mode: str, rel: float = 5e-6, abs_: float = 5e-7) -> float:
+    if np.isnan(got) and np.isnan(want):
+        return 0.0
+    diff = abs(float(got) - float(want))
+    if not np.isfinite(diff) or diff > abs_ + rel * abs(float(want)):
+        table_issue(f"{name}: recomputed {got!r}, expected {want!r}", mode)
     return diff
 
 
@@ -194,15 +214,55 @@ def part1(rows: pd.DataFrame) -> dict:
 # ---------------------------------------------------------------------------
 # Part 2: the saved runs (only when the prediction files exist)
 
-def part2(frames: dict) -> None:
+def expected_e1_keys() -> set[tuple]:
+    """Restate the design independently: 3 horizons × 4 folds × 10 configurations.
+
+    Never infer required coverage from the artifacts being verified: deleting a
+    table row and its prediction file together must still be detected.
+    """
+    configurations = [("baseline", "none")] + [
+        (model, pipeline) for model in ("ridge", "lasso", "xgb")
+        for pipeline in ("per_asset", "pooled", "pooled_ids")
+    ]
+    return {(h, fold, model, pipeline) for h in HORIZONS for fold in VALIDATION_MONTH
+            for model, pipeline in configurations}
+
+
+def validate_e1_inventory(by_fold: pd.DataFrame, files: list[Path], mode: str) -> set[str]:
+    expected = expected_e1_keys()
+    columns = ["H", "fold", "model", "pipeline"]
+    actual = set(by_fold[columns].itertuples(index=False, name=None))
+    missing_rows, extra_rows = expected - actual, actual - expected
+    if missing_rows:
+        table_issue(f"E1 table coverage incomplete: {len(missing_rows)} of {len(expected)} planned rows missing", mode)
+    if extra_rows:
+        table_issue(f"E1 table has {len(extra_rows)} unexpected configuration(s): {sorted(map(str, extra_rows))[:3]}", mode)
+    duplicates = int(by_fold.duplicated(columns).sum())
+    if duplicates:
+        table_issue(f"E1 table has {duplicates} duplicate configuration row(s)", mode)
+    required = {f"e1__reg__{model}__{pipeline}__ALL__H{h}__{fold}"
+                for h, fold, model, pipeline in expected}
+    present = {f.stem for f in files}
+    missing = sorted(required - present)
+    if missing:
+        table_issue(f"E1 prediction coverage incomplete: {len(missing)} of {len(required)} planned runs missing; "
+                    + ", ".join(missing[:3]) + (" ..." if len(missing) > 3 else ""), mode)
+    extra = sorted(name for name in present if name.startswith("e1__") and name not in required)
+    if extra:
+        table_issue(f"E1 predictions have {len(extra)} unexpected configuration(s): " + ", ".join(extra[:3]), mode)
+    return required
+
+
+def part2(frames: dict, mode: str = "strict") -> None:
     pred_dir = RESULTS / "predictions"
     files = sorted(pred_dir.glob("*.parquet")) if pred_dir.exists() else []
-    if not files:
-        print("\nPart 2 skipped: no prediction files in reports/results/predictions (they are not in git; run scripts/run_experiments.py).")
-        return
-    from intraday import evaluation as ev                    # the production metrics, used only as the thing being checked
-
     by_fold = pd.read_csv(TABLES / "e1_by_fold.csv")
+    validate_e1_inventory(by_fold, files, mode)
+    if not files:
+        print("\nPart 2 UNVERIFIED: no prediction files; only Part 1 could be checked.")
+        return
+    from intraday import evaluation as ev                    # production metrics are only the thing being checked
+
     worst = {"production vs reference": 0.0, "row values vs Part 1": 0.0, "table (same rows)": 0.0}
     n_runs = n_base = n_table = n_other_rows = 0
     for f in files:
@@ -237,35 +297,56 @@ def part2(frames: dict) -> None:
         if exp == "e1" and task == "reg":                    # the by-fold table, on the rows every pipeline could score
             want = by_fold[(by_fold.H == h) & (by_fold.fold == fold) & (by_fold.model == model) & (by_fold.pipeline == pipe)]
             d2 = d.merge(mine[["time", "asset"]], on=["time", "asset"], how="inner")
-            if len(want) and len(d2) == int(want.iloc[0]["n"]):
+            if len(want) != 1:
+                table_issue(f"{f.stem}: expected exactly one E1 table row, found {len(want)}", mode)
+                n_other_rows += 1
+            elif len(d2) != want.iloc[0]["n"] or d2.duplicated(["time", "asset"]).any():
+                table_issue(f"{f.stem}: scoring rows mismatch: recomputed {len(d2)}, table {want.iloc[0]['n']} "
+                            "(keys must also be unique)", mode)
+                n_other_rows += 1
+            else:
                 got = ref.regression(d2["y"], d2["pred"], d2["base"], d2["rv"])
                 n_table += 1
-                for k in ("rmse", "r2_oos"):
-                    worst["table (same rows)"] = max(worst["table (same rows)"], abs(got[k] - want.iloc[0][k]))
-            elif len(want):
-                n_other_rows += 1
+                for k in ("rmse", "r2_oos", "qlike"):
+                    difference = table_check(f"{f.stem} table {k}", got[k], want.iloc[0][k], mode,
+                                             rel=1e-4 if k == "qlike" else 5e-6)
+                    worst["table (same rows)"] = max(worst["table (same rows)"], difference)
     print(f"\nPart 2. {n_runs} saved runs scored with the production metrics and with the reference metrics")
     print(f"  largest |production - reference| over all metrics and runs: {worst['production vs reference']:.3g}")
     print(f"  {n_base} baseline runs compared row by row with Part 1 (y, rv, baseline, return count, labels): largest difference {worst['row values vs Part 1']:.3g}")
-    print(f"  {n_table} rows of e1_by_fold.csv recomputed from the saved runs: largest |difference| in RMSE or R2 {worst['table (same rows)']:.3g}"
-          + (f" ({n_other_rows} runs skipped: not the same rows as the table)" if n_other_rows else ""))
-    print("  (a difference in the last line is expected when the runs were re-made on another machine; it is reported, not tested)")
+    print(f"  {n_table} rows of e1_by_fold.csv recomputed from the saved runs: largest |difference| in RMSE, R2 or QLIKE {worst['table (same rows)']:.3g}"
+          + (f" ({n_other_rows} table comparisons unavailable: missing/duplicate table row or scoring-row mismatch)" if n_other_rows else ""))
+    if mode == "report":
+        print("  REPORT mode: committed table comparisons are diagnostic only; cross-machine differences do not verify the committed results.")
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mode", choices=("strict", "report"), default="strict",
+                        help="strict requires complete matching E1 predictions; report permits partial/cross-machine table diagnostics")
+    args = parser.parse_args(argv)
+    failures.clear()
+    unverified.clear()
     missing = [a for a in ASSETS if not (RAW / f"{a}.csv").exists()]
     if missing:
         raise SystemExit(f"put the course CSVs in data/raw first; missing: {', '.join(missing)}")
     rows = build_rows()
     print(f"{len(rows):,} grid rows rebuilt from the raw files ({len(ASSETS)} assets, bars before {DEVELOPMENT_END:%Y-%m-%d})")
     frames = part1(rows)
-    part2(frames)
+    part2(frames, mode=args.mode)
+    if unverified:
+        print(f"\nUNVERIFIED: {len(unverified)} table/coverage issue(s)")
+        for line in unverified[:40]:
+            print("  " + line)
     if failures:
-        print(f"\nFAILED: {len(failures)} comparison(s) outside tolerance")
+        print(f"\nFAILED: {len(failures)} verification issue(s) (coverage, rows, or tolerance)")
         for line in failures[:40]:
             print("  " + line)
         raise SystemExit(1)
-    print("\nOK: every comparison is inside its tolerance")
+    if args.mode == "report":
+        print("\nREPORT COMPLETE: independent checks passed; committed model tables are NOT certified in report mode.")
+    else:
+        print("\nOK: independent checks and complete committed E1 table comparisons passed.")
 
 
 if __name__ == "__main__":

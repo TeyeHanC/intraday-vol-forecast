@@ -181,6 +181,14 @@ Added to the paper version, from the repeats above and from files that were alre
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt      # the 17 CSVs go in data/raw/
 .venv/bin/python -m pytest tests/test_metrics_reference.py              # reference metrics against intraday.evaluation
-.venv/bin/python scripts/verify_evaluation.py                           # about 40 seconds; prints the comparisons, exits 1 on a mismatch
+.venv/bin/python scripts/verify_evaluation.py --mode report             # raw baseline checks; explicitly uncertified partial/cross-machine model comparisons
+.venv/bin/python scripts/verify_evaluation.py --mode strict             # requires complete E1 predictions and matching committed tables
 .venv/bin/python scripts/plot_model_gap.py                              # Figure S11 from the committed tables and verification_2026-12-07_repeats.csv
 ```
+
+
+## Reproduction tooling update (2026-12-09)
+
+The original seed-1 experiment above used an uncommitted scratch edit. Future repetitions can use `scripts/run_seed_study.py --seeds 0 1 --horizon 15 --output reports/seed_studies/seed0-1-h15` after inspecting `--dry-run`. This isolates outputs, forwards seeds to both tuning and fitting, and records environment and prediction checksums. It does not rerun July or promise bit-for-bit recovery of the historical repeats. The script's manifest states its scoring population explicitly.
+
+The verifier now defaults to strict mode: incomplete E1 prediction coverage, row mismatches, and table metric differences fail. Use report mode for the partial/cross-machine checks described in this historical note; the completion message explicitly does not certify the committed model tables. Independent raw-data and production/reference metric checks still fail in either mode.
