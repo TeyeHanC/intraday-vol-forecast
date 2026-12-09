@@ -41,3 +41,7 @@ Overleaf recompiled successfully; downloaded source matches both updated local f
 Expanded the figure to label March, April, May, June, and Overall individually. Each horizon names its fixed linear comparator. Signed values and direction labels identify which model performs better; Overall means pooled validation rows, not an average of monthly scores. Calculations and reference selection are unchanged.
 
 PR #8: four focused tests passed; local and Overleaf compilation succeeded. Inspected the 17-page paper layout.
+
+## Simplified aggregate panel
+
+User feedback found the monthly panel too dense. Panel b now shows only three pooled-validation differences, one per horizon, on a common zero-based linear scale. Removed monthly bars, repeated headings, and direction annotations. Monthly data remain in the linked fold-level table. Caption retains comparator definitions and the descriptive-only qualification. Calculations are unchanged.

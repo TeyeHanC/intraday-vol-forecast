@@ -70,8 +70,8 @@ def plot_comparison(summary, folds, destination):
              "xtick.color": "#58636C", "ytick.color": "#24323D",
              "pdf.fonttype": 42, "ps.fonttype": 42, "savefig.facecolor": "white"}
     with plt.rc_context(style):
-        fig, (left, right) = plt.subplots(1, 2, figsize=(7.25, 5.1), gridspec_kw={"width_ratios": [1, 1.18]})
-        fig.subplots_adjust(left=.085, right=.92, bottom=.17, top=.79, wspace=.53)
+        fig, (left, right) = plt.subplots(1, 2, figsize=(7.25, 3.35), gridspec_kw={"width_ratios": [1, 1.18]})
+        fig.subplots_adjust(left=.085, right=.92, bottom=.22, top=.74, wspace=.53)
         for ax in (left, right):
             ax.set_ylim(-.52, 2.52)
             ax.spines[["top", "right", "left"]].set_visible(False)
@@ -82,9 +82,9 @@ def plot_comparison(summary, folds, destination):
             ax.grid(axis="x", color="#E8ECEF", linewidth=.65)
             for y in ((0, 1, 2) if ax is left else ()):
                 ax.axhline(y, color="#F0F2F3", linewidth=.65, zorder=0)
-        for ax, letter, title in [(left, "a", "MSE reduction vs Ridge"), (right, "b", "When does XGBoost win?")]:
-            ax.text(-.02, 1.20, letter, transform=ax.transAxes, fontsize=12, fontweight="bold")
-            ax.text(.075, 1.20, title, transform=ax.transAxes, fontsize=9.5, fontweight="bold")
+        for ax, letter, title in [(left, "a", "MSE reduction vs Ridge"), (right, "b", "XGBoost vs best linear model")]:
+            ax.text(-.02, 1.28, letter, transform=ax.transAxes, fontsize=12, fontweight="bold")
+            ax.text(.075, 1.28, title, transform=ax.transAxes, fontsize=9.5, fontweight="bold")
         left.set_xlim(-1.65, 3.8)
         left.set_xticks([-1, 0, 1, 2, 3])
         left.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.0f}"))
@@ -102,35 +102,19 @@ def plot_comparison(summary, folds, destination):
         left.legend([Patch(facecolor=COLORS[m], edgecolor="none") for m in ("lasso", "xgb")],
                     ["Lasso", "XGBoost"], loc="lower left", bbox_to_anchor=(-.05, 1.06), ncol=2,
                     frameon=False, handletextpad=.4, columnspacing=1, fontsize=7.5)
-        right.set_ylim(-.8, 20)
-        right.set_xlim(-1.05, 1.85)
-        right.set_xticks([-.5, 0, .5, 1, 1.5])
-        right.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: "0" if x == 0 else f"{x:+.1f}"))
-        right.axvline(0, color="#78868F", linestyle=(0, (3, 3)), linewidth=.9)
-        right.set_xlabel("XGBoost R² − linear model R²\nDifference in percentage points", labelpad=10)
-        right.text(0, 1.075, "← Linear better     XGBoost better →", transform=right.transAxes,
+        right.set_xlim(0, 1.16)
+        right.set_xticks([0, .25, .5, .75, 1])
+        right.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{x:g}"))
+        right.set_yticks([2, 1, 0], ["5 min", "15 min", "30 min"])
+        right.set_xlabel("Gain in R² (percentage points)", labelpad=10)
+        right.text(0, 1.09, "All validation months combined", transform=right.transAxes,
                    fontsize=7.5, color="#58636C")
-        ticks, labels = [], []
-        for row, top in zip(rows, [18, 11, 4]):
-            comparator = "Lasso · per asset" if row["linear_model"] == "lasso" else "Ridge · pooled + IDs"
-            right.text(-1.05, top+1.05, f'{row["H"]} min  |  vs {comparator}',
-                       fontsize=7.8, fontweight="bold", va="bottom")
-            values = list(row["monthly_pp"]) + [row["aggregate_pp"]]
-            for i, (name, value) in enumerate(zip(["Mar", "Apr", "May", "Jun", "Overall"], values)):
-                y = top-i
-                color = COLORS['xgb'] if name == "Overall" else "#A7B3BD"
-                right.barh(y, value, height=.57, color=color, edgecolor="none", zorder=3)
-                right.annotate((f'{value:+.3f}' if name == 'Overall' else f'{value:+.2f}'), (value, y), xytext=(3 if value >= 0 else -3, 0),
-                               textcoords="offset points", ha="left" if value >= 0 else "right",
-                               va="center", fontsize=7, color=COLORS['xgb'] if name == "Overall" else "#58636C",
-                               fontweight="bold" if name == "Overall" else "normal")
-                ticks.append(y)
-                labels.append(name)
-        right.set_yticks(ticks, labels, fontsize=7.5)
-        for label in right.get_yticklabels():
-            if label.get_text() == "Overall":
-                label.set_color(COLORS['xgb'])
-                label.set_fontweight("bold")
+        for row, y in zip(rows, [2, 1, 0]):
+            value = row["aggregate_pp"]
+            right.barh(y, value, height=.26, color=COLORS['xgb'], edgecolor="none", zorder=3)
+            right.annotate(f"+{value:.3f}", (value, y), xytext=(5, 0),
+                           textcoords="offset points", ha="left", va="center", fontsize=8.5,
+                           color=COLORS['xgb'], fontweight="bold")
         destination.mkdir(parents=True, exist_ok=True)
         fig.savefig(destination / "benchmark.pdf", metadata={"CreationDate": None, "ModDate": None})
         fig.savefig(destination / "benchmark.png", dpi=240)

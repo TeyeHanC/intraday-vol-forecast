@@ -27,12 +27,12 @@ Pooled XGBoost with asset identifiers achieved \(R^2\) of 0.476, 0.538, and 0.70
 
 The small differences at 5 and 15 minutes are descriptive. The archived results alone do not establish that these differences exceed variability from refitting.
 
-Figure~\ref{fig:benchmark} shows model-to-model error reductions and their variation across validation months.
+Figure~\ref{fig:benchmark} shows model-to-model differences across forecast horizons.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth,keepaspectratio]{figures/benchmark.pdf}
-\caption{Forecasting gains in walk-forward validation. (a) Percentage reduction in mean squared error relative to Ridge, $100(\mathrm{MSE}_{\mathrm{Ridge}}-\mathrm{MSE}_{m})/\mathrm{MSE}_{\mathrm{Ridge}}$, for pooled Lasso and XGBoost with asset identifiers. Ridge uses the same pipeline and is the zero reference; positive values indicate lower error. All horizons share a linear scale. (b) XGBoost with identifiers minus the best linear configuration selected from the four-fold summary: per-asset Lasso at 5 and 15 minutes, and Ridge with identifiers at 30 minutes. Each horizon names its fixed linear comparator. Labelled grey bars show individual months; teal Overall bars combine all validation rows, rather than averaging the monthly differences. Differences are in percentage points of $R^2$. The monthly bars are descriptive observations, not confidence intervals.}
+\caption{Forecasting gains in walk-forward validation. (a) Percentage reduction in mean squared error relative to Ridge, $100(\mathrm{MSE}_{\mathrm{Ridge}}-\mathrm{MSE}_{m})/\mathrm{MSE}_{\mathrm{Ridge}}$, for pooled Lasso and XGBoost with asset identifiers. Ridge uses the same pipeline and is the zero reference; positive values indicate lower error. All horizons share a linear scale. (b) XGBoost with identifiers minus the best linear configuration selected from the four-fold summary: per-asset Lasso at 5 and 15 minutes, and Ridge with identifiers at 30 minutes. Bars combine all validation rows, rather than averaging monthly differences. Differences are in percentage points of $R^2$. These are descriptive differences, not estimates of statistical significance; monthly results are reported in the linked fold-level results table.}
 \label{fig:benchmark}
 \end{figure}
 
