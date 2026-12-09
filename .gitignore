@@ -20,3 +20,6 @@ reports/results/predictions/
 # logs and temporary files of long jobs
 reports/results/*_log.txt
 reports/results/*.tmp
+
+# Isolated development seed studies; manifests accompany local prediction payloads.
+reports/seed_studies/

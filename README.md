@@ -75,8 +75,8 @@ Step by step (each is resumable or fast):
 
 The final test needs `reports/final_choice.json`: per horizon a `model`, a `pipeline`, optionally a `feature_set` (`ALL`, `T`, `TQ`, `W_short`, `W_long`; the window variant is part of the feature set) and an optional `clf` entry (`model`, `pipeline`; it uses the same feature set). Unknown fields are errors. The file is validated before anything is reserved, `--confirm-frozen` is required, and every attempt creates its own file under `reports/results/final/attempts/` before July is read and writes its outputs to its own folder. An ordinary run is refused whenever any attempt exists (finished or interrupted); a repeat needs `--allow-rerun`, and earlier attempts are never renamed or overwritten.
 The report is `reports/report.md`; `bash scripts/build_report.sh` builds `reports/report.pdf` from it for the upload (needs pandoc and xelatex).
-`python scripts/verify_evaluation.py` recomputes the targets, the baseline, the labels and the baseline's table numbers from the raw files with independent code and compares them with the committed tables (it changes nothing; see `docs/reviews/verification_2026-12-07.md`).
-The Markdown report is `reports/report.md`; the canonical LaTeX source mirrored to Overleaf is `reports/overleaf/main.tex`. Regenerate the paper comparison and sweep plots with `python scripts/plot_paper_comparison.py` from archived tables (no model refits). The tested local dependency snapshot is `reports/local-review-environment.txt`; it does not identify the historical training environment.
+`python scripts/verify_evaluation.py --mode strict` checks independent baseline calculations and requires complete E1 predictions matching the committed table rows and metrics. Missing predictions or mismatches fail. For a fresh clone without prediction files, or partial/cross-machine refits, use `--mode report`: independent checks still fail on errors, but missing/model-table comparisons are explicitly not certified (see `docs/reviews/verification_2026-12-07.md`).
+The Markdown report is `reports/report.md`; the canonical LaTeX source mirrored to Overleaf is `reports/overleaf/main.tex`. The reviewed refit, monthly-classification, and reproducibility passages share sources in `reports/fragments/`; run `python scripts/sync_report_sections.py` after editing them (`--check` detects drift). This covers those passages, not the entire report. The validation workflow and both PDF builders (`build_report.sh`, `build_overleaf.sh`) refresh Figure 2 and copy archived S11 via `python scripts/refresh_report_assets.py`. S11 retains its archived chart and repeat results; it is not regenerated against fresh training results. Build the canonical manuscript with `bash scripts/build_overleaf.sh`. The PDF builder converts document links to GitHub URLs while keeping images local (`REPORT_GIT_REF` optionally pins links to a commit). Regenerate the paper comparison and sweep plots with `python scripts/plot_paper_comparison.py` from archived tables (no model refits). The tested local dependency snapshot is `reports/local-review-environment.txt`; it does not identify the historical training environment.
 
 ## Workflow rules
 
@@ -85,3 +85,12 @@ The Markdown report is `reports/report.md`; the canonical LaTeX source mirrored 
 - Scaling, feature selection and tuning are fit on the training part of each fold only.
 - Logic goes in `src/intraday/`, not in notebooks.
 - Small commits, one topic each. Record decisions in `docs/QUESTIONS.md`.
+
+### Isolated seed-sensitivity refits (development only)
+
+```bash
+.venv/bin/python scripts/run_seed_study.py --dry-run
+.venv/bin/python scripts/run_seed_study.py --seeds 0 1 --horizon 15 --output reports/seed_studies/seed0-1-h15
+```
+
+The second command repeats tuning and fitting across March–June validation folds and may take substantial time. It does not run July. Each study requires a new output directory outside `reports/results`; it records code/input/library/platform identities, seeds, fit settings, prediction checksums, and per-fold and pooled metrics. Different seeds share a finite scoring-row intersection, restricted by E1 per-asset training eligibility. See `scoring_scope` in its manifest: row equality with the historical archived model intersection is not assumed. The historical seed-1 results were produced in a scratch copy; this runner makes future repeats reproducible and does not retroactively certify those historical runs. On macOS install `libomp` if XGBoost cannot load; `--dry-run` does not import XGBoost.

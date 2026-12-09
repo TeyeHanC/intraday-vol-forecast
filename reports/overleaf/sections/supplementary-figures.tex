@@ -68,3 +68,11 @@ The figures below provide the detailed views referenced in the Results and in Ap
 \caption{Rolling-window bundles. Short, base, and long predictor bundles in the 15-minute development comparison for pooled Lasso and XGBoost with identifiers.}
 \label{fig:supp-10}
 \end{figure}
+
+\clearpage
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=.5\textheight,keepaspectratio]{figures/s11.png}
+\caption{XGBoost against the best linear model. Difference in benchmark-relative development $R^2$ between pooled XGBoost with identifiers and the best linear configuration at each horizon (per-asset Lasso at 5 and 15 minutes, Ridge with identifiers at 30 minutes). Grey points are single validation months and filled diamonds combine the four folds. Hollow markers repeat hyperparameter selection and fitting on a second machine or, at 15 minutes, with another seed. These archived repeats are descriptive, not confidence intervals.}
+\label{fig:supp-11}
+\end{figure}

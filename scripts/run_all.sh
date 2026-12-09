@@ -14,5 +14,6 @@ $PY scripts/preflight.py                     # GO / NO-GO before the large run: 
 $PY scripts/run_experiments.py              # validation runs (resumable; about 1-2 hours on 8 cores)
 $PY scripts/run_sweeps.py                   # RQ7 sensitivity sweeps
 $PY scripts/make_tables.py                  # tables, figures, reports/results/summary.md
+$PY scripts/refresh_report_assets.py         # paper Figure 2 and supplementary S11
 echo "Validation stage done. Final test: write reports/final_choice.json, then"
 echo "  $PY scripts/run_final.py --confirm-frozen"

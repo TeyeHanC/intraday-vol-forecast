@@ -25,7 +25,7 @@ XGBoost & Gradient-boosted regression trees & 0.538 & 0.593 \\
 
 Pooled XGBoost with asset identifiers achieved \(R^2\) of 0.476, 0.538, and 0.702 at 5, 15, and 30 minutes. The best linear model at each horizon scored 0.475, 0.537, and 0.693, respectively. The leading model changed across validation months. For example, at 30 minutes plain pooled XGBoost scored 0.727 in the May fold and XGBoost with identifiers scored 0.719. Across folds, \(R^2\) for the selected XGBoost configuration ranged from 0.522 to 0.578 at 15 minutes and from 0.671 to 0.740 at 30 minutes. The study reports these as descriptive differences and does not estimate uncertainty intervals. Figure~\ref{fig:supp-1}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e1_by_fold.csv}{fold-level results}
 
-The small differences at 5 and 15 minutes are descriptive. The archived results alone do not establish that these differences exceed variability from refitting.
+\input{sections/shared-refit-review}
 
 Figure~\ref{fig:benchmark} shows model-to-model differences across forecast horizons.
 
@@ -74,7 +74,7 @@ Across assets at 15 minutes, XGBoost with identifiers ranged from 0.323 \(R^2\) 
 
 At 5, 15, and 30 minutes, XGBoost achieved AP of 0.573, 0.689, and 0.721 compared with 0.298, 0.375, and 0.365 for the historical score and 0.566, 0.683, and 0.710 for logistic regression. Under the 10\% flag budget it retrieved approximately 67\%, 78\%, and 81\% of positives. Positive prevalence was 6.9\%, 6.5\%, and 6.3\%, respectively. Pooled binned ECE for XGBoost was approximately 0.006--0.008. Calibration varied across assets, reaching 0.022 ECE for COIN at 15 minutes in validation. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_classification.csv}{Aggregate classification results}, Figure~\ref{fig:supp-6}
 
-Pooled calibration can conceal differences between validation months. Month-specific diagnostics are needed before interpreting pooled calibration as stable through time.
+\input{sections/shared-monthly-classification}
 
 At 15 minutes the opening half-hour had 37\% positives. A 10\% flag budget retrieved 25\% of them, even though this bucket had the highest AP (0.78). This contrast separates ranking quality from the number of alerts allowed. Across assets at the same horizon, AP ranged from 0.33 for TGP to 0.82 for NIO. \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_tod.csv}{Time-of-day slices}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_asset.csv}{asset slices}, \href{https://github.com/TeyeHanC/intraday-vol-forecast/blob/main/reports/results/tables/e5_slices_regime.csv}{regime slices}
 
